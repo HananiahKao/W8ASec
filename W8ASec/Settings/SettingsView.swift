@@ -42,10 +42,6 @@ struct SettingsView: View {
 
             Section("Startup") {
                 Toggle("Launch at login", isOn: $launchAtLoginManager.isEnabled)
-                    .onChange(of: launchAtLoginManager.isEnabled) { _, newValue in
-                        launchAtLoginManager.isEnabled = newValue
-                        launchAtLoginManager.toggle()
-                    }
             }
         }
         .formStyle(.grouped)
