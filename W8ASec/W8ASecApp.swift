@@ -9,9 +9,62 @@ import SwiftUI
 
 @main
 struct W8ASecApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        MenuBarExtra("W8ASec", systemImage: "clock") {
+            MenuBarContentView()
         }
+        .menuBarExtraStyle(.window)
     }
 }
+
+struct MenuBarContentView: View {
+    @AppStorage("breakIntervalMinutes") private var breakIntervalMinutes: Int = 50
+    @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("W8ASec")
+                    .font(.headline)
+                Spacer()
+            }
+            .padding(.bottom, 8)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Break in \(breakIntervalMinutes) min", systemImage: "clock")
+                    .font(.caption)
+                Label("Diary in \(diaryIntervalHours) hrs", systemImage: "book")
+                    .font(.caption)
+            }
+
+            Divider()
+
+            VStack(spacing: 8) {
+                Button(action: {}) {
+                    Label("Skip Next Break", systemImage: "forward.fill")
+                }
+                .buttonStyle(.borderless)
+
+                Button(action: {}) {
+                    Label("Open Diary Now", systemImage: "book.fill")
+                }
+                .buttonStyle(.borderless)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Divider()
+
+            NavigationLink(destination: SettingsView()) {
+                Label("Settings", systemImage: "gear")
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding()
+        .frame(width: 240)
+    }
+}
+
