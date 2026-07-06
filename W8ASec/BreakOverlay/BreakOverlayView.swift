@@ -6,6 +6,8 @@ struct BreakOverlayView: View {
     @State private var isHoldingSpace: Bool = false
     @State private var holdProgress: Double = 0
     @State private var spaceHoldTimer: Timer?
+    @State private var spaceDownTrigger = UUID()
+    @State private var spaceUpTrigger = UUID()
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     let onDismiss: () -> Void
     private let holdDuration: Double = 2.0
@@ -59,15 +61,14 @@ struct BreakOverlayView: View {
             stopTimer()
             spaceHoldTimer?.invalidate()
         }
-        .onKeyPress(.space, phases: .down) { press in
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("BreakOverlaySpaceDown"))) { _ in
             handleSpaceDown()
-            return .handled
         }
-        .onKeyPress(.space, phases: .up) { press in
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("BreakOverlaySpaceUp"))) { _ in
             handleSpaceUp()
-            return .handled
         }
     }
+
 
     private func handleSpaceDown() {
         guard !isHoldingSpace && !forceBreakEnabled else { return }
@@ -75,20 +76,15 @@ struct BreakOverlayView: View {
         holdProgress = 0
 
         let holdStartTime = Date()
-        var timerRef: Timer?
-        timerRef = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
-            guard isHoldingSpace && !forceBreakEnabled else {
-                timerRef?.invalidate()
-                return
-            }
+        spaceHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { _ in
+            guard self.isHoldingSpace && !self.forceBreakEnabled else { return }
 
-            holdProgress = Date().timeIntervalSince(holdStartTime) / holdDuration
-            if holdProgress >= 1.0 {
-                timerRef?.invalidate()
-                handleSkip()
+            self.holdProgress = Date().timeIntervalSince(holdStartTime) / self.holdDuration
+            if self.holdProgress >= 1.0 {
+                self.spaceHoldTimer?.invalidate()
+                self.handleSkip()
             }
         }
-        spaceHoldTimer = timerRef
     }
 
     private func handleSpaceUp() {
