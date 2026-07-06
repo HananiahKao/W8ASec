@@ -41,7 +41,9 @@ struct SettingsView: View {
             }
 
             Section("Startup") {
-                Toggle("Launch at login", isOn: $launchAtLoginManager.isEnabled)
+                Text("Launch at login works after App Store distribution")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
         }
         .formStyle(.grouped)
