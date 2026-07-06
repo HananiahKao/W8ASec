@@ -1,47 +1,86 @@
 import AppKit
 import SwiftUI
 
-class BreakOverlayWindowController: NSObject {
-    private var window: NSWindow?
+final class BreakOverlayWindowController: NSObject {
+    private var window: BreakOverlayWindow?
+    private var screenChangeObserver: NSObjectProtocol?
 
     func show() {
-        guard let screen = NSScreen.main else { return }
+        guard window == nil, let screen = NSScreen.main else { return }
 
-        if window == nil {
-            let overlayView = BreakOverlayView(onDismiss: { [weak self] in
-                self?.dismiss()
-            })
+        let overlayView = BreakOverlayView(onDismiss: { [weak self] in
+            self?.dismiss()
+        })
 
-            let hostingController = NSHostingController(rootView: overlayView)
-            let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
-            window.contentViewController = hostingController
-            window.styleMask = .borderless
-            window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 1)
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-            window.isOpaque = true
-            window.backgroundColor = .black
-            window.hasShadow = false
-            window.isMovable = false
+        let hosting = NSHostingView(rootView: overlayView)
+        hosting.frame = screen.frame
+        hosting.autoresizingMask = [.width, .height]
 
-            self.window = window
-        }
+        let win = BreakOverlayWindow(
+            contentRect: screen.frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false,
+            screen: screen
+        )
+        win.isOpaque = true
+        win.backgroundColor = .black
+        win.hasShadow = false
+        win.isMovable = false
+        win.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 1)
+        win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        win.acceptsMouseMovedEvents = true
+        win.alphaValue = 1.0
+        win.contentView = hosting
 
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
         NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSCursor.hide()
+
+        win.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        screenChangeObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.handleScreenChange()
+        }
+
+        self.window = win
     }
 
     func dismiss() {
+        guard let win = window else { return }
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.3
+            win.animator().alphaValue = 0.0
+        }, completionHandler: { [weak self] in
+            self?.finalizeExit()
+        })
+    }
+
+    private func finalizeExit() {
+        window?.orderOut(nil)
+        window = nil
+
+        if let observer = screenChangeObserver {
+            NotificationCenter.default.removeObserver(observer)
+            screenChangeObserver = nil
+        }
+
         NSCursor.unhide()
         NSApp.presentationOptions = []
-
-        guard let window = window else { return }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.3
-            window.animator().alphaValue = 0
-        } completionHandler: {
-            window.orderOut(nil)
-        }
     }
+
+    private func handleScreenChange() {
+        guard let win = window, let screen = NSScreen.main else { return }
+        win.setFrame(screen.frame, display: true, animate: false)
+    }
+}
+
+private final class BreakOverlayWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 }

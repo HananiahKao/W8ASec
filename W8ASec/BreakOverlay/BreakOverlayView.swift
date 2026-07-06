@@ -3,7 +3,10 @@ import SwiftUI
 struct BreakOverlayView: View {
     @State private var timeRemaining: Int = 300
     @State private var timer: Timer?
+    @State private var isHoldingSpace: Bool = false
+    @State private var holdProgress: Double = 0
     let onDismiss: () -> Void
+    private let holdDuration: Double = 2.0
 
     var body: some View {
         ZStack {
@@ -14,14 +17,33 @@ struct BreakOverlayView: View {
                     .font(.system(size: 32, weight: .bold))
                     .foregroundColor(.white)
 
-                Text("\(timeRemaining / 60):\(String(format: "%02d", timeRemaining % 60))")
-                    .font(.system(size: 80, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white)
-                    .monospacedDigit()
+                VStack(spacing: 20) {
+                    Text("\(timeRemaining / 60):\(String(format: "%02d", timeRemaining % 60))")
+                        .font(.system(size: 80, weight: .bold, design: .monospaced))
+                        .foregroundColor(.white)
+                        .monospacedDigit()
 
-                Text("Hold spacebar to skip")
-                    .font(.system(size: 14))
-                    .foregroundColor(.gray)
+                    if timeRemaining <= 10 {
+                        Text("Time's almost up!")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(.red)
+                    }
+                }
+
+                VStack(spacing: 12) {
+                    if isHoldingSpace {
+                        ProgressView(value: holdProgress)
+                            .tint(.white)
+                            .frame(width: 200)
+                        Text("Hold for \(String(format: "%.1f", holdDuration - holdProgress)) more seconds")
+                            .font(.system(size: 14))
+                            .foregroundColor(.yellow)
+                    } else {
+                        Text("Hold spacebar for 2 seconds to skip")
+                            .font(.system(size: 14))
+                            .foregroundColor(.gray)
+                    }
+                }
             }
         }
         .onAppear {
@@ -30,10 +52,49 @@ struct BreakOverlayView: View {
         .onDisappear {
             stopTimer()
         }
-        .onKeyPress(.space) {
-            onDismiss()
+        .onKeyPress(.space, phases: .down) { _ in
+            handleSpaceDown()
             return .handled
         }
+        .onKeyPress(.space, phases: .up) { _ in
+            handleSpaceUp()
+            return .handled
+        }
+    }
+
+    private func handleSpaceDown() {
+        guard !isHoldingSpace else { return }
+        isHoldingSpace = true
+        holdProgress = 0
+
+        let holdStartTime = Date()
+        let holdTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+            guard isHoldingSpace else {
+                timer.invalidate()
+                return
+            }
+
+            holdProgress = Date().timeIntervalSince(holdStartTime) / holdDuration
+            if holdProgress >= 1.0 {
+                timer.invalidate()
+                handleSkip()
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + holdDuration + 0.1) {
+            if isHoldingSpace {
+                holdTimer.invalidate()
+            }
+        }
+    }
+
+    private func handleSpaceUp() {
+        isHoldingSpace = false
+    }
+
+    private func handleSkip() {
+        stopTimer()
+        onDismiss()
     }
 
     private func startTimer() {
