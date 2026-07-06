@@ -60,6 +60,7 @@ struct BreakOverlayView: View {
         .onDisappear {
             stopTimer()
             spaceHoldTimer?.invalidate()
+            spaceHoldTimer = nil
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("BreakOverlaySpaceDown"))) { _ in
             handleSpaceDown()
@@ -76,12 +77,17 @@ struct BreakOverlayView: View {
         holdProgress = 0
 
         let holdStartTime = Date()
-        spaceHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { _ in
+        spaceHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [self] _ in
             guard self.isHoldingSpace && !self.forceBreakEnabled else { return }
 
-            self.holdProgress = Date().timeIntervalSince(holdStartTime) / self.holdDuration
-            if self.holdProgress >= 1.0 {
+            let elapsed = Date().timeIntervalSince(holdStartTime)
+            withAnimation(.linear(duration: 0.01)) {
+                self.holdProgress = elapsed / self.holdDuration
+            }
+
+            if elapsed >= self.holdDuration {
                 self.spaceHoldTimer?.invalidate()
+                self.spaceHoldTimer = nil
                 self.handleSkip()
             }
         }
@@ -90,6 +96,7 @@ struct BreakOverlayView: View {
     private func handleSpaceUp() {
         isHoldingSpace = false
         spaceHoldTimer?.invalidate()
+        spaceHoldTimer = nil
     }
 
     private func handleSkip() {
