@@ -14,6 +14,9 @@ struct SettingsView: View {
                     Text("Interval: \(breakIntervalMinutes) minutes")
                     Spacer()
                     Stepper("", value: $breakIntervalMinutes, in: 5...120, step: 5)
+                        .onChange(of: breakIntervalMinutes) { _, _ in
+                            AppDelegate.shared?.breakScheduler?.updateIntervalIfChanged()
+                        }
                 }
 
                 HStack {
@@ -37,6 +40,9 @@ struct SettingsView: View {
                     Text("Interval: \(diaryIntervalHours) hours")
                     Spacer()
                     Stepper("", value: $diaryIntervalHours, in: 1...12, step: 1)
+                        .onChange(of: diaryIntervalHours) { _, _ in
+                            AppDelegate.shared?.diaryScheduler?.updateIntervalIfChanged()
+                        }
                 }
             }
 

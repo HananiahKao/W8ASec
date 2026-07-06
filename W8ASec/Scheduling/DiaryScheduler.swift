@@ -34,6 +34,12 @@ class DiaryScheduler {
         start()
     }
 
+    func updateIntervalIfChanged() {
+        // Check if @AppStorage value changed and restart with new interval
+        stop()
+        start()
+    }
+
     deinit {
         stop()
     }
