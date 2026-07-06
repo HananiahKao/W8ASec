@@ -42,7 +42,7 @@ struct BreakOverlayView: View {
                         ProgressView(value: holdProgress)
                             .tint(.white)
                             .frame(width: 200)
-                        Text("Hold for \(String(format: "%.1f", max(0, holdDuration - holdProgress))) more seconds")
+                        Text("Keep holding...")
                             .font(.system(size: 14))
                             .foregroundColor(.yellow)
                     } else {

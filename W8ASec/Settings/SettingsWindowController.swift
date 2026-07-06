@@ -22,8 +22,8 @@ final class SettingsWindowController: NSObject {
             self.window = window
         }
 
-        window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     func close() {
