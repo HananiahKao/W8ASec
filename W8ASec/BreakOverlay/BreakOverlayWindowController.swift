@@ -43,8 +43,9 @@ final class BreakOverlayWindowController: NSObject {
         NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSCursor.hide()
 
-        win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
+        win.makeFirstResponder(hosting)
 
         screenChangeObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,

@@ -1,0 +1,59 @@
+{
+  "fill" : {
+    "solid" : "srgb:0.65882,0.77255,0.63922,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "checkmark@4x.png",
+          "name" : "checkmark@4x",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              132.953125,
+              214
+            ]
+          }
+        },
+        {
+          "image-name" : "clock@4x.png",
+          "name" : "clock@4x",
+          "position" : {
+            "scale" : 0.5,
+            "translation-in-points" : [
+              -297.8828125,
+              287.0390625
+            ]
+          }
+        },
+        {
+          "image-name" : "book.fill@4x 3.png",
+          "name" : "book.fill@4x 3",
+          "opacity" : 0.9,
+          "position" : {
+            "scale" : 0.85,
+            "translation-in-points" : [
+              103.453125,
+              -212.796875
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
