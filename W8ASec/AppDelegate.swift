@@ -4,12 +4,16 @@ import ServiceManagement
 
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
+    static var shared: AppDelegate?
+
     var breakScheduler: BreakScheduler?
     var diaryScheduler: DiaryScheduler?
     var breakOverlayWindowController: BreakOverlayWindowController?
     var diaryPanelWindowController: DiaryPanelWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppDelegate.shared = self
+
         breakOverlayWindowController = BreakOverlayWindowController()
         diaryPanelWindowController = DiaryPanelWindowController()
 
