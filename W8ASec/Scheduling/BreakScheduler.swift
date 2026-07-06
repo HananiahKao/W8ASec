@@ -18,6 +18,7 @@ class BreakScheduler: ObservableObject {
     func start() {
         let interval = TimeInterval(breakIntervalMinutes * 60)
         fireTime = Date().addingTimeInterval(interval)
+        secondsRemaining = Int(interval)
 
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.onFire()
