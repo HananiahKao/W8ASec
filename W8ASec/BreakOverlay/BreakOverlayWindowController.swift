@@ -13,7 +13,6 @@ final class BreakOverlayWindowController: NSObject {
         })
 
         let hosting = NSHostingView(rootView: overlayView)
-        hosting.frame = screen.frame
         hosting.autoresizingMask = [.width, .height]
 
         let win = BreakOverlayWindow(

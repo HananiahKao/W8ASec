@@ -59,11 +59,11 @@ struct BreakOverlayView: View {
             stopTimer()
             spaceHoldTimer?.invalidate()
         }
-        .onKeyPress(.space, phases: .down) { _ in
+        .onKeyPress(.space, phases: .down) { press in
             handleSpaceDown()
             return .handled
         }
-        .onKeyPress(.space, phases: .up) { _ in
+        .onKeyPress(.space, phases: .up) { press in
             handleSpaceUp()
             return .handled
         }
