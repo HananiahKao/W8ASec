@@ -117,13 +117,13 @@ private final class BreakOverlayWindow: NSWindow {
 
 extension NSView {
     func notifySpaceDown() {
-        if let hostingView = self as? NSHostingView<BreakOverlayView> {
+        if self is NSHostingView<BreakOverlayView> {
             NotificationCenter.default.post(name: NSNotification.Name("BreakOverlaySpaceDown"), object: nil)
         }
     }
 
     func notifySpaceUp() {
-        if let hostingView = self as? NSHostingView<BreakOverlayView> {
+        if self is NSHostingView<BreakOverlayView> {
             NotificationCenter.default.post(name: NSNotification.Name("BreakOverlaySpaceUp"), object: nil)
         }
     }

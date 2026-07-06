@@ -32,13 +32,9 @@ final class AICompanionSession {
 
     func startSession() {
         if case .available = availabilityState {
-            do {
-                session = try LanguageModelSession()
-                tokenCount = 0
-                lastGeneratedText = ""
-            } catch {
-                print("Failed to create LanguageModelSession: \(error)")
-            }
+            session = try? LanguageModelSession()
+            tokenCount = 0
+            lastGeneratedText = ""
         }
     }
 
@@ -66,36 +62,32 @@ final class AICompanionSession {
         isGenerating = true
         defer { isGenerating = false }
 
-        do {
-            let previousQuestionsContext = entry.questions
-                .suffix(2)
-                .map { "Q: \($0.text)" }
-                .joined(separator: "\n")
+        let previousQuestionsContext = entry.questions
+            .suffix(2)
+            .map { "Q: \($0.text)" }
+            .joined(separator: "\n")
 
-            let contextHint = previousQuestionsContext.isEmpty ? "" : "Previous questions:\n\(previousQuestionsContext)\n\n"
+        let contextHint = previousQuestionsContext.isEmpty ? "" : "Previous questions:\n\(previousQuestionsContext)\n\n"
 
-            let prompt = """
-                \(contextHint)Based on what the user just wrote in their diary: "\(text)"
+        let prompt = """
+            \(contextHint)Based on what the user just wrote in their diary: "\(text)"
 
-                Ask a single, brief, empathetic reflective question to help them think deeper about their thoughts and feelings.
-                Keep the question under 15 words.
-                Don't repeat previous questions.
-                Be conversational and warm.
-                Respond with just the question, nothing else.
-                """
+            Ask a single, brief, empathetic reflective question to help them think deeper about their thoughts and feelings.
+            Keep the question under 15 words.
+            Don't repeat previous questions.
+            Be conversational and warm.
+            Respond with just the question, nothing else.
+            """
 
-            let response = try await session.respond(to: prompt, options: GenerationOptions())
-            let responseText = (response.content as? String ?? "").trimmingCharacters(in: .whitespaces)
+        guard let response = try? await session.respond(to: prompt, options: GenerationOptions()) else { return }
+        let responseText = (response.content as String).trimmingCharacters(in: .whitespaces)
 
-            if !responseText.isEmpty && responseText != lastGeneratedText {
-                let question = DiaryQuestion(text: responseText)
-                entry.addQuestion(question)
-                DiaryStore.shared.save(entry)
-                lastGeneratedText = responseText
-                updateTokenCount(prompt: prompt, response: responseText)
-            }
-        } catch {
-            print("Error generating question: \(error)")
+        if !responseText.isEmpty && responseText != lastGeneratedText {
+            let question = DiaryQuestion(text: responseText)
+            entry.addQuestion(question)
+            DiaryStore.shared.save(entry)
+            lastGeneratedText = responseText
+            updateTokenCount(prompt: prompt, response: responseText)
         }
     }
 
