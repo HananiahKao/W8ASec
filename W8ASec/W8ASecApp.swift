@@ -22,7 +22,6 @@ struct W8ASecApp: App {
 struct MenuBarContentView: View {
     @AppStorage("breakIntervalMinutes") private var breakIntervalMinutes: Int = 50
     @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
-    @State private var showSettings = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -63,16 +62,15 @@ struct MenuBarContentView: View {
 
             Divider()
 
-            Button(action: { showSettings.toggle() }) {
+            Button(action: {
+                AppDelegate.shared?.settingsWindowController?.show()
+            }) {
                 Label("Settings", systemImage: "gear")
             }
             .buttonStyle(.borderless)
         }
         .padding()
         .frame(width: 240)
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
-        }
     }
 }
 

@@ -10,12 +10,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var diaryScheduler: DiaryScheduler?
     var breakOverlayWindowController: BreakOverlayWindowController?
     var diaryPanelWindowController: DiaryPanelWindowController?
+    var settingsWindowController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
 
         breakOverlayWindowController = BreakOverlayWindowController()
         diaryPanelWindowController = DiaryPanelWindowController()
+        settingsWindowController = SettingsWindowController()
 
         breakScheduler = BreakScheduler { [weak self] in
             self?.breakOverlayWindowController?.show()
