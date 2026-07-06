@@ -5,6 +5,7 @@ struct BreakOverlayView: View {
     @State private var timer: Timer?
     @State private var isHoldingSpace: Bool = false
     @State private var holdProgress: Double = 0
+    @State private var spaceHoldTimer: Timer?
     let onDismiss: () -> Void
     private let holdDuration: Double = 2.0
 
@@ -35,7 +36,7 @@ struct BreakOverlayView: View {
                         ProgressView(value: holdProgress)
                             .tint(.white)
                             .frame(width: 200)
-                        Text("Hold for \(String(format: "%.1f", holdDuration - holdProgress)) more seconds")
+                        Text("Hold for \(String(format: "%.1f", max(0, holdDuration - holdProgress))) more seconds")
                             .font(.system(size: 14))
                             .foregroundColor(.yellow)
                     } else {
@@ -51,6 +52,7 @@ struct BreakOverlayView: View {
         }
         .onDisappear {
             stopTimer()
+            spaceHoldTimer?.invalidate()
         }
         .onKeyPress(.space, phases: .down) { _ in
             handleSpaceDown()
@@ -68,28 +70,25 @@ struct BreakOverlayView: View {
         holdProgress = 0
 
         let holdStartTime = Date()
-        let holdTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+        var timerRef: Timer?
+        timerRef = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
             guard isHoldingSpace else {
-                timer.invalidate()
+                timerRef?.invalidate()
                 return
             }
 
             holdProgress = Date().timeIntervalSince(holdStartTime) / holdDuration
             if holdProgress >= 1.0 {
-                timer.invalidate()
+                timerRef?.invalidate()
                 handleSkip()
             }
         }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + holdDuration + 0.1) {
-            if isHoldingSpace {
-                holdTimer.invalidate()
-            }
-        }
+        spaceHoldTimer = timerRef
     }
 
     private func handleSpaceUp() {
         isHoldingSpace = false
+        spaceHoldTimer?.invalidate()
     }
 
     private func handleSkip() {
