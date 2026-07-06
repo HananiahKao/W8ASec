@@ -20,8 +20,20 @@ struct W8ASecApp: App {
 }
 
 struct MenuBarContentView: View {
-    @AppStorage("breakIntervalMinutes") private var breakIntervalMinutes: Int = 50
-    @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
+    @ObservedObject var breakScheduler = AppDelegate.shared?.breakScheduler ?? BreakScheduler(onFire: {})
+    @ObservedObject var diaryScheduler = AppDelegate.shared?.diaryScheduler ?? DiaryScheduler(onFire: {})
+
+    var breakDisplay: String {
+        let minutes = breakScheduler.secondsRemaining / 60
+        let seconds = breakScheduler.secondsRemaining % 60
+        return String(format: "%d:%02d", minutes, seconds)
+    }
+
+    var diaryDisplay: String {
+        let hours = diaryScheduler.secondsRemaining / 3600
+        let minutes = (diaryScheduler.secondsRemaining % 3600) / 60
+        return String(format: "%dh %dm", hours, minutes)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -35,9 +47,9 @@ struct MenuBarContentView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                Label("Break in \(breakIntervalMinutes) min", systemImage: "clock")
+                Label("Break in \(breakDisplay)", systemImage: "clock")
                     .font(.caption)
-                Label("Diary in \(diaryIntervalHours) hrs", systemImage: "book")
+                Label("Diary in \(diaryDisplay)", systemImage: "book")
                     .font(.caption)
             }
 
