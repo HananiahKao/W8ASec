@@ -1,13 +1,12 @@
 import SwiftUI
 
 struct BreakOverlayView: View {
-    @State private var timeRemaining: Int = 300
+    @State private var timeRemaining: Int = 0
     @State private var timer: Timer?
     @State private var isHoldingSpace: Bool = false
     @State private var holdProgress: Double = 0
     @State private var spaceHoldTimer: Timer?
-    @State private var spaceDownTrigger = UUID()
-    @State private var spaceUpTrigger = UUID()
+    @AppStorage("breakDurationMinutes") private var breakDurationMinutes: Int = 5
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     let onDismiss: () -> Void
     private let holdDuration: Double = 2.0
@@ -55,6 +54,7 @@ struct BreakOverlayView: View {
             }
         }
         .onAppear {
+            timeRemaining = breakDurationMinutes * 60
             startTimer()
         }
         .onDisappear {
