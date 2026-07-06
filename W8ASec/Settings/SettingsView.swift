@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("breakIntervalMinutes") private var breakIntervalMinutes: Int = 50
     @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
+    @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     @StateObject private var launchAtLoginManager = LaunchAtLoginManager()
 
     var body: some View {
@@ -12,6 +13,15 @@ struct SettingsView: View {
                     Text("Interval: \(breakIntervalMinutes) minutes")
                     Spacer()
                     Stepper("", value: $breakIntervalMinutes, in: 5...120, step: 5)
+                }
+
+                Toggle("Force Break Mode", isOn: $forceBreakEnabled)
+                    .padding(.top, 8)
+
+                if forceBreakEnabled {
+                    Text("Break cannot be skipped or closed. All keyboard shortcuts are blocked.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
 

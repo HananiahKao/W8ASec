@@ -6,6 +6,7 @@ struct BreakOverlayView: View {
     @State private var isHoldingSpace: Bool = false
     @State private var holdProgress: Double = 0
     @State private var spaceHoldTimer: Timer?
+    @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     let onDismiss: () -> Void
     private let holdDuration: Double = 2.0
 
@@ -32,7 +33,11 @@ struct BreakOverlayView: View {
                 }
 
                 VStack(spacing: 12) {
-                    if isHoldingSpace {
+                    if forceBreakEnabled {
+                        Text("Force Break Mode — Cannot be skipped")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.yellow)
+                    } else if isHoldingSpace {
                         ProgressView(value: holdProgress)
                             .tint(.white)
                             .frame(width: 200)
@@ -65,14 +70,14 @@ struct BreakOverlayView: View {
     }
 
     private func handleSpaceDown() {
-        guard !isHoldingSpace else { return }
+        guard !isHoldingSpace && !forceBreakEnabled else { return }
         isHoldingSpace = true
         holdProgress = 0
 
         let holdStartTime = Date()
         var timerRef: Timer?
         timerRef = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
-            guard isHoldingSpace else {
+            guard isHoldingSpace && !forceBreakEnabled else {
                 timerRef?.invalidate()
                 return
             }
