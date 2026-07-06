@@ -39,7 +39,7 @@ struct BreakOverlayView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(.yellow)
                     } else if isHoldingSpace {
-                        ProgressView(value: holdProgress)
+                        ProgressView(value: min(holdProgress, 1.0), total: 1.0)
                             .tint(.white)
                             .frame(width: 200)
                         Text("Keep holding...")
