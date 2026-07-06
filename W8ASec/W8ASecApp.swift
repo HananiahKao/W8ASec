@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Combine
 
 @main
 struct W8ASecApp: App {
@@ -20,23 +21,14 @@ struct W8ASecApp: App {
 }
 
 struct MenuBarContentView: View {
-    @ObservedObject var breakScheduler = AppDelegate.shared?.breakScheduler ?? BreakScheduler(onFire: {})
-    @ObservedObject var diaryScheduler = AppDelegate.shared?.diaryScheduler ?? DiaryScheduler(onFire: {})
-
-    var breakDisplay: String {
-        let minutes = breakScheduler.secondsRemaining / 60
-        let seconds = breakScheduler.secondsRemaining % 60
-        return String(format: "%d:%02d", minutes, seconds)
-    }
-
-    var diaryDisplay: String {
-        let hours = diaryScheduler.secondsRemaining / 3600
-        let minutes = (diaryScheduler.secondsRemaining % 3600) / 60
-        return String(format: "%dh %dm", hours, minutes)
-    }
+    @State private var breakDisplay = "5:00"
+    @State private var diaryDisplay = "3h 0m"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let breakScheduler = AppDelegate.shared?.breakScheduler
+        let diaryScheduler = AppDelegate.shared?.diaryScheduler
+
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("W8ASec")
                     .font(.headline)
@@ -49,8 +41,23 @@ struct MenuBarContentView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Break in \(breakDisplay)", systemImage: "clock")
                     .font(.caption)
+                    .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+                        if let scheduler = breakScheduler {
+                            let minutes = scheduler.secondsRemaining / 60
+                            let seconds = scheduler.secondsRemaining % 60
+                            breakDisplay = String(format: "%d:%02d", minutes, seconds)
+                        }
+                    }
+
                 Label("Diary in \(diaryDisplay)", systemImage: "book")
                     .font(.caption)
+                    .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+                        if let scheduler = diaryScheduler {
+                            let hours = scheduler.secondsRemaining / 3600
+                            let minutes = (scheduler.secondsRemaining % 3600) / 60
+                            diaryDisplay = String(format: "%dh %dm", hours, minutes)
+                        }
+                    }
             }
 
             Divider()
