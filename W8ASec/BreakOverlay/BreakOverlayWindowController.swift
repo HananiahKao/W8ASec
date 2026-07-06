@@ -30,7 +30,11 @@ final class BreakOverlayWindowController: NSObject {
         win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         win.acceptsMouseMovedEvents = true
         win.alphaValue = 1.0
+
+        hosting.frame = screen.frame
         win.contentView = hosting
+
+        win.isReleasedWhenClosed = false
 
         NSApp.presentationOptions = [.hideMenuBar, .hideDock]
         NSCursor.hide()
@@ -82,4 +86,5 @@ final class BreakOverlayWindowController: NSObject {
 private final class BreakOverlayWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
 }
