@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModels
 import Observation
+import SwiftData
 
 enum AIAvailabilityState {
     case available
@@ -26,13 +27,13 @@ final class AICompanionSession {
 
     init() {
         Task {
-            await checkAvailability()
+            checkAvailability()
         }
     }
 
     func startSession() {
         if case .available = availabilityState {
-            session = try? LanguageModelSession()
+            session = LanguageModelSession()
             tokenCount = 0
             lastGeneratedText = ""
         }

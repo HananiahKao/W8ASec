@@ -16,6 +16,7 @@ class DiaryScheduler: ObservableObject {
     }
 
     func start() {
+        stop()
         let interval = TimeInterval(diaryIntervalHours * 3600)
         fireTime = Date().addingTimeInterval(interval)
         secondsRemaining = Int(interval)

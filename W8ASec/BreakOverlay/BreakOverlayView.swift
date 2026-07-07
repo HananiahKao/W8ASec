@@ -77,13 +77,11 @@ struct BreakOverlayView: View {
         holdProgress = 0
 
         let holdStartTime = Date()
-        spaceHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [self] _ in
+        spaceHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [self] _ in
             guard self.isHoldingSpace && !self.forceBreakEnabled else { return }
 
             let elapsed = Date().timeIntervalSince(holdStartTime)
-            withAnimation(.linear(duration: 0.01)) {
-                self.holdProgress = elapsed / self.holdDuration
-            }
+            self.holdProgress = elapsed / self.holdDuration
 
             if elapsed >= self.holdDuration {
                 self.spaceHoldTimer?.invalidate()
