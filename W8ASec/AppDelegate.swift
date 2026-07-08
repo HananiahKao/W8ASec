@@ -11,6 +11,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var breakOverlayWindowController: BreakOverlayWindowController?
     var diaryPanelWindowController: DiaryPanelWindowController?
     var settingsWindowController: SettingsWindowController?
+    private var sleepObserver: NSObjectProtocol?
+    private var wakeObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
@@ -28,9 +30,55 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         breakScheduler?.start()
         diaryScheduler?.start()
+
+        setupSleepWakeHandlers()
+    }
+
+    private func setupSleepWakeHandlers() {
+        let workspace = NSWorkspace.shared
+
+        sleepObserver = NotificationCenter.default.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: workspace,
+            queue: OperationQueue.main
+        ) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.handleMacWillSleep()
+            }
+        }
+
+        wakeObserver = NotificationCenter.default.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: workspace,
+            queue: OperationQueue.main
+        ) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.handleMacDidWake()
+            }
+        }
+    }
+
+    private func handleMacWillSleep() {
+        breakScheduler?.stop()
+        diaryScheduler?.stop()
+    }
+
+    private func handleMacDidWake() {
+        breakOverlayWindowController?.forceDismiss()
+        breakScheduler?.start()
+        diaryScheduler?.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    deinit {
+        if let observer = sleepObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        if let observer = wakeObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 }

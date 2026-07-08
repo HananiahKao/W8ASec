@@ -69,6 +69,11 @@ final class BreakOverlayWindowController: NSObject {
         })
     }
 
+    func forceDismiss() {
+        guard window != nil else { return }
+        finalizeExit()
+    }
+
     private func finalizeExit() {
         window?.orderOut(nil)
         window = nil
