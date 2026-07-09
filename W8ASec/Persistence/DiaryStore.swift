@@ -65,6 +65,46 @@ final class DiaryStore {
         }
     }
 
+    func allEntries() -> [DiaryEntry] {
+        let descriptor = FetchDescriptor<DiaryEntry>(
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+
+        do {
+            return try modelContext.fetch(descriptor)
+        } catch {
+            print("Error fetching all entries: \(error)")
+            return []
+        }
+    }
+
+    func entriesBefore(date: Date) -> [DiaryEntry] {
+        let targetDate = Calendar.current.startOfDay(for: date)
+
+        let descriptor = FetchDescriptor<DiaryEntry>(
+            predicate: #Predicate { $0.date < targetDate },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+
+        do {
+            return try modelContext.fetch(descriptor)
+        } catch {
+            print("Error fetching entries before \(date): \(error)")
+            return []
+        }
+    }
+
+    var hasEntries: Bool {
+        let descriptor = FetchDescriptor<DiaryEntry>()
+        do {
+            let count = try modelContext.fetchCount(descriptor)
+            return count > 0
+        } catch {
+            print("Error checking for entries: \(error)")
+            return false
+        }
+    }
+
     var container: ModelContainer {
         modelContainer
     }
