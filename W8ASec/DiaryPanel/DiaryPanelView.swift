@@ -9,13 +9,16 @@ struct DiaryPanelView: View {
     var body: some View {
         HStack(spacing: 16) {
             ZStack(alignment: .bottomTrailing) {
-                DiaryEditorView(text: .init(
-                    get: { entry.text },
-                    set: { newText in
-                        entry.updateText(newText)
-                        aiSession.onDiaryTextChanged(newText, entry: entry)
-                    }
-                ))
+                DiaryEditorView(
+                    text: .init(
+                        get: { entry.text },
+                        set: { newText in
+                            entry.updateText(newText)
+                            aiSession.onDiaryTextChanged(newText, entry: entry)
+                        }
+                    ),
+                    entry: entry
+                )
             }
 
             Divider()
