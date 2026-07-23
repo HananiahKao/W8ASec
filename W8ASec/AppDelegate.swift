@@ -13,6 +13,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var settingsWindowController: SettingsWindowController?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var midnightExportTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
@@ -32,6 +33,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         diaryScheduler?.start()
 
         setupSleepWakeHandlers()
+        setupMidnightExport()
     }
 
     private func setupSleepWakeHandlers() {
@@ -67,6 +69,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         breakOverlayWindowController?.forceDismiss()
         breakScheduler?.start()
         diaryScheduler?.start()
+    }
+
+    private func setupMidnightExport() {
+        midnightExportTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            self?.checkAndExportAtMidnight()
+        }
+    }
+
+    private func checkAndExportAtMidnight() {
+        let now = Date()
+        let calendar = Calendar.current
+        let components = calendar.dateComponents([.hour, .minute], from: now)
+
+        if components.hour == 0 && components.minute == 0 {
+            exportTodaysDiary()
+        }
+    }
+
+    private func exportTodaysDiary() {
+        let entry = DiaryStore.shared.entry(for: Date())
+        do {
+            let url = try DiaryExporter.exportToFile(entry)
+            print("[AppDelegate] Auto-exported diary at midnight: \(url)")
+        } catch {
+            print("[AppDelegate] Failed to auto-export diary: \(error)")
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

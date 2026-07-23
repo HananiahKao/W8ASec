@@ -5,14 +5,22 @@ import SwiftData
 final class DiaryPanelWindowController: NSObject {
     private var window: NSWindow?
     private var currentEntry: DiaryEntry?
+    private var lastShownDate: Date?
 
     func show() {
         guard let screen = NSScreen.main else { return }
 
+        let today = Calendar.current.startOfDay(for: Date())
         let entry = DiaryStore.shared.entry(for: Date())
         currentEntry = entry
 
-        if window == nil {
+        let shouldRecreateView = lastShownDate != today
+
+        if window == nil || shouldRecreateView {
+            if shouldRecreateView {
+                dismiss()
+            }
+
             let panelView = DiaryPanelView(entry: entry, onDismiss: { [weak self] in
                 self?.dismiss()
             })
@@ -28,7 +36,6 @@ final class DiaryPanelWindowController: NSObject {
 
             window.setFrame(NSRect(x: x, y: y, width: panelWidth, height: panelHeight), display: true)
             window.styleMask = [.titled, .closable, .resizable]
-            window.title = "Diary — " + DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .none)
             window.level = .floating
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             window.isMovable = true
@@ -36,9 +43,15 @@ final class DiaryPanelWindowController: NSObject {
             window.minSize = NSSize(width: 600, height: 400)
 
             self.window = window
+            self.lastShownDate = today
         }
 
+        updateWindowTitle()
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func updateWindowTitle() {
+        window?.title = "Diary — " + DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .none)
     }
 
     func dismiss() {
