@@ -23,11 +23,6 @@ struct DiarySidebarView: View {
                                 .foregroundColor(.gray)
                         }
                         Spacer()
-
-                        if case .today = navigationState.currentMode {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.blue)
-                        }
                     }
                     .contentShape(Rectangle())
                 }
