@@ -46,6 +46,8 @@ struct DiaryPanelView: View {
 
     @ViewBuilder
     private func readOnlyEntryView(_ entry: DiaryEntry) -> some View {
+        @AppStorage("appendOnlyMode") var appendOnlyMode = false
+
         VStack(alignment: .leading, spacing: 16) {
             // Header
             HStack {
@@ -70,8 +72,8 @@ struct DiaryPanelView: View {
                     }
                     .buttonStyle(.bordered)
 
-                    Image(systemName: "lock.fill")
-                        .foregroundColor(.gray)
+                    Image(systemName: appendOnlyMode ? "pencil.circle.fill" : "lock.fill")
+                        .foregroundColor(appendOnlyMode ? .blue : .gray)
                         .font(.caption)
                 }
             }
@@ -113,11 +115,13 @@ struct DiaryPanelView: View {
             // Content
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    // Original text
                     Text(entry.text.isEmpty ? "*No text*" : entry.text)
                         .textSelection(.enabled)
                         .font(.body)
                         .lineSpacing(4)
 
+                    // Reflective questions
                     if !entry.questions.isEmpty {
                         Divider()
 
@@ -145,6 +149,58 @@ struct DiaryPanelView: View {
                                     .cornerRadius(4)
                                 }
                             }
+                        }
+                    }
+
+                    // Appendments
+                    if !entry.appendments.isEmpty {
+                        Divider()
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(entry.appendments.enumerated()), id: \.element.addedAt) { index, appendment in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text("Appendment")
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                        Text(dateFormatted(appendment.addedAt))
+                                            .font(.caption2)
+                                            .foregroundColor(.gray)
+                                        Spacer()
+                                    }
+
+                                    Text(appendment.text)
+                                        .textSelection(.enabled)
+                                        .font(.body)
+                                        .lineSpacing(4)
+                                }
+                                .padding(8)
+                                .background(Color(.controlBackgroundColor))
+                                .cornerRadius(4)
+                            }
+                        }
+                    }
+
+                    // Append-only editor
+                    if appendOnlyMode {
+                        Divider()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Add Note")
+                                .font(.caption)
+                                .foregroundColor(.gray)
+
+                            TextEditor(text: .init(
+                                get: { "" },
+                                set: { newText in
+                                    if !newText.isEmpty {
+                                        entry.appendText(newText)
+                                        DiaryStore.shared.save(entry)
+                                    }
+                                }
+                            ))
+                            .border(Color.gray.opacity(0.3))
+                            .frame(height: 60)
                         }
                     }
                 }

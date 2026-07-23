@@ -84,9 +84,14 @@ final class AICompanionSession {
         let responseText = (response.content as String).trimmingCharacters(in: .whitespaces)
 
         if !responseText.isEmpty && responseText != lastGeneratedText {
-            let question = DiaryQuestion(text: responseText)
-            entry.addQuestion(question)
-            DiaryStore.shared.save(entry)
+            let shouldRecordQuestions = UserDefaults.standard.bool(forKey: "recordReflectiveQuestions")
+
+            if shouldRecordQuestions {
+                let question = DiaryQuestion(text: responseText)
+                entry.addQuestion(question)
+                DiaryStore.shared.save(entry)
+            }
+
             lastGeneratedText = responseText
             updateTokenCount(prompt: prompt, response: responseText)
         }

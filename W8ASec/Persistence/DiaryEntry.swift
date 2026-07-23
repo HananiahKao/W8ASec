@@ -6,6 +6,7 @@ final class DiaryEntry {
     var date: Date
     var text: String = ""
     var questions: [DiaryQuestion] = []
+    var appendments: [Appendment] = []
     var createdAt: Date
     var updatedAt: Date
 
@@ -15,6 +16,7 @@ final class DiaryEntry {
         self.createdAt = Date()
         self.updatedAt = Date()
         self.questions = []
+        self.appendments = []
     }
 
     func updateText(_ newText: String) {
@@ -25,6 +27,22 @@ final class DiaryEntry {
     func addQuestion(_ question: DiaryQuestion) {
         questions.append(question)
         updatedAt = Date()
+    }
+
+    func appendText(_ newText: String) {
+        let appendment = Appendment(text: newText, addedAt: Date())
+        appendments.append(appendment)
+        updatedAt = Date()
+    }
+}
+
+struct Appendment: Codable {
+    let text: String
+    let addedAt: Date
+
+    init(text: String, addedAt: Date = Date()) {
+        self.text = text
+        self.addedAt = addedAt
     }
 }
 
