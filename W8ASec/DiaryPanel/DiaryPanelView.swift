@@ -14,6 +14,7 @@ struct DiaryPanelView: View {
                         get: { entry.text },
                         set: { newText in
                             entry.updateText(newText)
+                            DiaryStore.shared.save(entry)
                             aiSession.onDiaryTextChanged(newText, entry: entry)
                         }
                     ),

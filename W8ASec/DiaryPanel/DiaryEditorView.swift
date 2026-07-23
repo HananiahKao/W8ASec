@@ -31,7 +31,7 @@ struct DiaryEditorView: View {
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(.green)
-                    Text("Exported to Desktop")
+                    Text("Exported successfully")
                         .font(.caption)
                 }
                 .transition(.opacity)

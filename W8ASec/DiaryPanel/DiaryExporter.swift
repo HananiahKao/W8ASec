@@ -33,10 +33,27 @@ final class DiaryExporter {
         let dateString = dateFormatter.string(from: entry.date)
         let filename = "diary_\(dateString).md"
 
-        let desktopURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
-        let fileURL = desktopURL.appendingPathComponent(filename)
+        print("[DiaryExporter] Starting export for \(filename)")
+
+        let containerURL = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        print("[DiaryExporter] Container URL: \(containerURL)")
+
+        let diariesURL = containerURL.appendingPathComponent("W8ASec Diaries", isDirectory: true)
+        print("[DiaryExporter] Diaries URL: \(diariesURL)")
+
+        try FileManager.default.createDirectory(at: diariesURL, withIntermediateDirectories: true)
+        print("[DiaryExporter] Directory created successfully")
+
+        let fileURL = diariesURL.appendingPathComponent(filename)
+        print("[DiaryExporter] Writing to: \(fileURL)")
 
         try markdown.write(to: fileURL, atomically: true, encoding: .utf8)
+        print("[DiaryExporter] Export successful!")
         return fileURL
     }
 }
