@@ -67,7 +67,7 @@ struct MenuBarContentView: View {
                     AppDelegate.shared?.breakScheduler?.fireNow()
                 }) {
                     Label("Skip Next Break", systemImage: "forward.fill")
-                        .foregroundColor(.black)
+                        .foregroundColor(.primary)
                 }
                 .buttonStyle(.borderless)
 
@@ -75,7 +75,7 @@ struct MenuBarContentView: View {
                     AppDelegate.shared?.diaryScheduler?.fireNow()
                 }) {
                     Label("Open Diary Now", systemImage: "book.fill")
-                        .foregroundColor(.black)
+                        .foregroundColor(.primary)
                 }
                 .buttonStyle(.borderless)
             }
@@ -87,7 +87,7 @@ struct MenuBarContentView: View {
                 AppDelegate.shared?.settingsWindowController?.show()
             }) {
                 Label("Settings", systemImage: "gear")
-                    .foregroundColor(.black)
+                    .foregroundColor(.primary)
             }
             .buttonStyle(.borderless)
         }
