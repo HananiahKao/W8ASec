@@ -5,44 +5,65 @@ struct SettingsView: View {
     @AppStorage("breakDurationMinutes") private var breakDurationMinutes: Int = 5
     @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
+    @AppStorage("breakEnabled") private var breakEnabled: Bool = true
+    @AppStorage("diaryEnabled") private var diaryEnabled: Bool = true
+    @AppStorage("appendOnlyMode") private var appendOnlyMode: Bool = false
     @StateObject private var launchAtLoginManager = LaunchAtLoginManager()
 
     var body: some View {
         Form {
             Section("Break Reminder") {
-                HStack {
-                    Text("Interval: \(breakIntervalMinutes) minutes")
-                    Spacer()
-                    Stepper("", value: $breakIntervalMinutes, in: 5...120, step: 5)
-                        .onChange(of: breakIntervalMinutes) { _, _ in
-                            AppDelegate.shared?.breakScheduler?.updateIntervalIfChanged()
-                        }
-                }
+                Toggle("Enable Break Reminders", isOn: $breakEnabled)
 
-                HStack {
-                    Text("Duration: \(breakDurationMinutes) minute\(breakDurationMinutes == 1 ? "" : "s")")
-                    Spacer()
-                    Stepper("", value: $breakDurationMinutes, in: 1...30, step: 1)
-                }
+                if breakEnabled {
+                    HStack {
+                        Text("Interval: \(breakIntervalMinutes) minutes")
+                        Spacer()
+                        Stepper("", value: $breakIntervalMinutes, in: 5...120, step: 5)
+                            .onChange(of: breakIntervalMinutes) { _, _ in
+                                AppDelegate.shared?.breakScheduler?.updateIntervalIfChanged()
+                            }
+                    }
 
-                Toggle("Force Break Mode", isOn: $forceBreakEnabled)
-                    .padding(.top, 8)
+                    HStack {
+                        Text("Duration: \(breakDurationMinutes) minute\(breakDurationMinutes == 1 ? "" : "s")")
+                        Spacer()
+                        Stepper("", value: $breakDurationMinutes, in: 1...30, step: 1)
+                    }
 
-                if forceBreakEnabled {
-                    Text("Break cannot be skipped or closed. All keyboard shortcuts are blocked.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Toggle("Force Break Mode", isOn: $forceBreakEnabled)
+                        .padding(.top, 8)
+
+                    if forceBreakEnabled {
+                        Text("Break cannot be skipped or closed. All keyboard shortcuts are blocked.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                 }
             }
 
             Section("Diary Check-in") {
-                HStack {
-                    Text("Interval: \(diaryIntervalHours) hours")
-                    Spacer()
-                    Stepper("", value: $diaryIntervalHours, in: 1...12, step: 1)
-                        .onChange(of: diaryIntervalHours) { _, _ in
-                            AppDelegate.shared?.diaryScheduler?.updateIntervalIfChanged()
-                        }
+                Toggle("Enable Diary Reminders", isOn: $diaryEnabled)
+
+                if diaryEnabled {
+                    HStack {
+                        Text("Interval: \(diaryIntervalHours) hours")
+                        Spacer()
+                        Stepper("", value: $diaryIntervalHours, in: 1...12, step: 1)
+                            .onChange(of: diaryIntervalHours) { _, _ in
+                                AppDelegate.shared?.diaryScheduler?.updateIntervalIfChanged()
+                            }
+                    }
+                }
+            }
+
+            Section("Diary Settings") {
+                Toggle("Append-Only Mode", isOn: $appendOnlyMode)
+
+                if appendOnlyMode {
+                    Text("Past entries cannot be edited. Only new reflective questions can be added. Creates an immutable diary record.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
 
