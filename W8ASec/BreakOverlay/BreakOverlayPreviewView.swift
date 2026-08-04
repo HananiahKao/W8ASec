@@ -21,10 +21,29 @@ struct BreakOverlayPreviewView: View {
                     .font(.system(size: 18))
                     .foregroundColor(settings.messageColor)
 
-                // Countdown timer (placeholder)
+                // Countdown timer (draggable)
                 Text("5:00")
                     .font(.system(size: 60, weight: .bold, design: .monospaced))
                     .foregroundColor(settings.countdownColor)
+                    .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 400),
+                            y: CGFloat((settings.countdownPositionY - 0.5) * 400))
+                    .gesture(
+                        DragGesture()
+                            .onChanged { value in
+                                let screenBounds = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
+                                let newX = (value.location.x / screenBounds.width).clamped(to: 0...1)
+                                let newY = (value.location.y / screenBounds.height).clamped(to: 0...1)
+                                settings.countdownPositionX = newX
+                                settings.countdownPositionY = newY
+                            }
+                    )
+                    .onHover { hovering in
+                        if hovering {
+                            NSCursor.openHand.push()
+                        } else {
+                            NSCursor.pop()
+                        }
+                    }
 
                 // Progress bar (placeholder)
                 ProgressView(value: 0.5)
@@ -67,6 +86,12 @@ struct BlurredBackgroundView: View {
                 .ignoresSafeArea()
         }
         .ignoresSafeArea()
+    }
+}
+
+extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self {
+        return min(max(self, range.lowerBound), range.upperBound)
     }
 }
 
