@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("breakIntervalMinutes") private var breakIntervalMinutes: Int = 50
     @AppStorage("breakDurationMinutes") private var breakDurationMinutes: Int = 5
-    @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     @AppStorage("breakEnabled") private var breakEnabled: Bool = true
     @StateObject private var launchAtLoginManager = LaunchAtLoginManager()
