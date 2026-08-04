@@ -35,6 +35,38 @@ struct BreakOverlayCustomizationPanel: View {
                 .background(Color(.controlBackgroundColor))
                 .cornerRadius(6)
 
+                // Blur Intensity Slider
+                if settings.backgroundStyle == "blur" {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Blur")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.gray)
+
+                            Spacer()
+
+                            Text(String(format: "%.0f%%", settings.blurIntensity * 100))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(.gray)
+                        }
+
+                        Slider(value: $settings.blurIntensity, in: 0.0...1.0)
+                            .tint(.accentColor)
+                    }
+                    .padding(12)
+                    .background(
+                        LinearGradient(
+                            gradient: Gradient(colors: [
+                                Color.black.opacity(0.3),
+                                Color.clear
+                            ]),
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .cornerRadius(6)
+                }
+
                 // Progress Bar Controls (placeholder)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Progress Bar")
