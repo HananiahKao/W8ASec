@@ -79,17 +79,13 @@ struct BreakOverlayCustomizationPanel: View {
                 .background(Color(.controlBackgroundColor))
                 .cornerRadius(6)
 
-                // Progress Bar Controls (placeholder)
+                // Progress Bar Style Selector
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Progress Bar")
+                    Text("Progress Bar Style")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.gray)
 
-                    HStack(spacing: 8) {
-                        Text("[Progress bar controls will go here]")
-                            .font(.system(size: 10))
-                            .foregroundColor(.gray)
-                    }
+                    BreakOverlayProgressBarStylePicker(selectedStyle: $settings.progressBarStyle)
                 }
                 .padding(12)
                 .background(Color(.controlBackgroundColor))
