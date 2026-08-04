@@ -91,6 +91,30 @@ struct BreakOverlayCustomizationPanel: View {
                 .background(Color(.controlBackgroundColor))
                 .cornerRadius(6)
 
+                // Progress Bar Thickness
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Thickness")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(.gray)
+
+                        Spacer()
+
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 0.5)
+                                .fill(Color.gray)
+                                .frame(width: 8, height: CGFloat(settings.progressBarThickness * 2))
+                        }
+                        .frame(width: 20)
+                    }
+
+                    Slider(value: $settings.progressBarThickness, in: 1.0...3.0)
+                        .tint(.accentColor)
+                }
+                .padding(12)
+                .background(Color(.controlBackgroundColor))
+                .cornerRadius(6)
+
                 // Done Button
                 Button(action: {}) {
                     HStack {
