@@ -22,11 +22,9 @@ struct W8ASecApp: App {
 
 struct MenuBarContentView: View {
     @State private var breakDisplay = "5:00"
-    @State private var diaryDisplay = "3h 0m"
 
     var body: some View {
         let breakScheduler = AppDelegate.shared?.breakScheduler
-        let diaryScheduler = AppDelegate.shared?.diaryScheduler
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -48,16 +46,6 @@ struct MenuBarContentView: View {
                             breakDisplay = String(format: "%d:%02d", minutes, seconds)
                         }
                     }
-
-                Label("Diary in \(diaryDisplay)", systemImage: "book")
-                    .font(.caption)
-                    .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-                        if let scheduler = diaryScheduler {
-                            let hours = scheduler.secondsRemaining / 3600
-                            let minutes = (scheduler.secondsRemaining % 3600) / 60
-                            diaryDisplay = String(format: "%dh %dm", hours, minutes)
-                        }
-                    }
             }
 
             Divider()
@@ -67,14 +55,6 @@ struct MenuBarContentView: View {
                     AppDelegate.shared?.breakScheduler?.fireNow()
                 }) {
                     Label("Skip Next Break", systemImage: "forward.fill")
-                        .foregroundColor(.primary)
-                }
-                .buttonStyle(.borderless)
-
-                Button(action: {
-                    AppDelegate.shared?.diaryScheduler?.fireNow()
-                }) {
-                    Label("Open Diary Now", systemImage: "book.fill")
                         .foregroundColor(.primary)
                 }
                 .buttonStyle(.borderless)

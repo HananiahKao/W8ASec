@@ -43,21 +43,6 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Diary Check-in") {
-                Toggle("Enable Diary Reminders", isOn: $diaryEnabled)
-
-                if diaryEnabled {
-                    HStack {
-                        Text("Interval: \(diaryIntervalHours) hours")
-                        Spacer()
-                        Stepper("", value: $diaryIntervalHours, in: 1...12, step: 1)
-                            .onChange(of: diaryIntervalHours) { _, _ in
-                                AppDelegate.shared?.diaryScheduler?.updateIntervalIfChanged()
-                            }
-                    }
-                }
-            }
-
             Section("Diary Settings") {
                 Toggle("Record Reflective Questions", isOn: $recordReflectiveQuestions)
 
