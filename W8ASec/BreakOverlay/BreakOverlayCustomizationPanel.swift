@@ -67,6 +67,18 @@ struct BreakOverlayCustomizationPanel: View {
                     .cornerRadius(6)
                 }
 
+                // Color Palette
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Color")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.gray)
+
+                    BreakOverlayColorPalette(selectedColor: $settings.backgroundColor)
+                }
+                .padding(12)
+                .background(Color(.controlBackgroundColor))
+                .cornerRadius(6)
+
                 // Progress Bar Controls (placeholder)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Progress Bar")
