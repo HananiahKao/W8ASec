@@ -62,8 +62,8 @@ Remove the entire folder including:
 - `recordReflectiveQuestions`
 - `appendOnlyMode`
 
-### 8. Remove AI/ folder (if diary-only)
-If the AI folder only supports diary reflective questions, remove it. If it has other uses, keep it.
+### 8. Remove AI/ folder
+The AI/ folder contains `AICompanionSession.swift`, which generates reflective questions as you type diary entries using Apple Intelligence. It has no other use in a break-reminder-only app, so delete it entirely.
 
 ## What Stays
 
