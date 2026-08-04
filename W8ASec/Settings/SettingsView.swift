@@ -9,6 +9,12 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Break Appearance") {
+                NavigationLink(destination: BreakCustomizationSettingsView()) {
+                    Label("Customize Break Overlay", systemImage: "paintbrush")
+                }
+            }
+
             Section("Break Reminder") {
                 Toggle("Enable Break Reminders", isOn: $breakEnabled)
 
