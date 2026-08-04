@@ -23,17 +23,13 @@ struct BreakOverlayCustomizationPanel: View {
             .padding(.vertical, 8)
 
             if isExpanded {
-                // Background Style Selector (placeholder)
+                // Background Style Selector
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Background")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.gray)
 
-                    HStack(spacing: 8) {
-                        Text("[Background controls will go here]")
-                            .font(.system(size: 10))
-                            .foregroundColor(.gray)
-                    }
+                    BreakOverlayBackgroundStylePicker(selectedStyle: $settings.backgroundStyle)
                 }
                 .padding(12)
                 .background(Color(.controlBackgroundColor))
