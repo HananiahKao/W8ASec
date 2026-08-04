@@ -6,9 +6,6 @@ struct SettingsView: View {
     @AppStorage("diaryIntervalHours") private var diaryIntervalHours: Int = 3
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     @AppStorage("breakEnabled") private var breakEnabled: Bool = true
-    @AppStorage("diaryEnabled") private var diaryEnabled: Bool = true
-    @AppStorage("appendOnlyMode") private var appendOnlyMode: Bool = false
-    @AppStorage("recordReflectiveQuestions") private var recordReflectiveQuestions: Bool = true
     @StateObject private var launchAtLoginManager = LaunchAtLoginManager()
 
     var body: some View {
@@ -40,29 +37,6 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
-                }
-            }
-
-            Section("Diary Settings") {
-                Toggle("Record Reflective Questions", isOn: $recordReflectiveQuestions)
-
-                if recordReflectiveQuestions {
-                    Text("AI suggestions will be saved as part of your diary entry.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                } else {
-                    Text("AI suggestions are shown for context but not recorded.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-
-                Toggle("Append-Only Mode", isOn: $appendOnlyMode)
-                    .padding(.top, 8)
-
-                if appendOnlyMode {
-                    Text("Add notes to past entries. Appendments appear separately with their date, but receive no AI suggestions.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
                 }
             }
 
