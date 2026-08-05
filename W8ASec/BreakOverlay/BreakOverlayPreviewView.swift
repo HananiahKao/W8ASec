@@ -5,63 +5,111 @@ struct BreakOverlayPreviewView: View {
     @State private var showCountdownEditor = false
     @State private var showMessageEditor = false
 
+    // Live (uncommitted) gesture state. These reset to their default the
+    // instant the gesture ends; `settings` is only written in `onEnded`, so
+    // a drag/pinch always scales from a fixed baseline instead of compounding
+    // against a value it is itself mutating mid-gesture (the root cause of
+    // C1/C2).
+    @GestureState private var dragTranslation: CGSize = .zero
+    @GestureState private var pinchMagnification: CGFloat = 1.0
+
+    /// `countdownPositionX/Y` are stored as a 0...1 fraction of the preview
+    /// area's own bounds (not the physical screen): 0 is the leading/top
+    /// edge, 1 is the trailing/bottom edge, 0.5 is centered. The countdown
+    /// timer is positioned with `.position()` (absolute placement within the
+    /// ZStack) rather than `.offset()` from its layout position, so this
+    /// fraction maps directly to on-screen placement within the preview.
     var body: some View {
-        ZStack {
-            // Background layer
-            backgroundView()
+        GeometryReader { proxy in
+            let liveFraction = BreakOverlayMath.positionFraction(
+                committed: (settings.countdownPositionX, settings.countdownPositionY),
+                translation: dragTranslation,
+                in: proxy.size
+            )
+            let liveSize = BreakOverlayMath.scaledSize(
+                base: settings.countdownSize,
+                magnification: pinchMagnification
+            )
 
-            VStack {
-                Text("Preview")
-                    .font(.headline)
-                    .foregroundColor(.white)
-                    .padding()
+            ZStack {
+                // Background layer
+                backgroundView()
 
-                Spacer()
+                VStack {
+                    Text("Preview")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .padding()
 
-                // Message text (clickable to edit)
-                Text(settings.customMessage)
-                    .font(settings.messageFont == "San Francisco"
-                          ? .system(size: 18)
-                          : .custom(settings.messageFont, size: 18))
-                    .foregroundColor(settings.messageColor)
-                    .onTapGesture {
-                        showMessageEditor = true
-                    }
-                    .onHover { hovering in
-                        if hovering {
-                            NSCursor.pointingHand.push()
-                        } else {
-                            NSCursor.pop()
+                    Spacer()
+
+                    // Message text (clickable to edit)
+                    Text(settings.customMessage)
+                        .font(settings.resolvedFont(name: settings.messageFont, size: 18))
+                        .foregroundColor(settings.messageColor)
+                        .onTapGesture {
+                            showMessageEditor = true
                         }
-                    }
-                    .sheet(isPresented: $showMessageEditor) {
-                        BreakOverlayMessageEditor(
-                            customMessage: $settings.customMessage,
-                            messageFont: $settings.messageFont,
-                            messageColor: $settings.messageColor
-                        )
-                    }
+                        .onHover { hovering in
+                            if hovering {
+                                NSCursor.pointingHand.set()
+                            } else {
+                                NSCursor.arrow.set()
+                            }
+                        }
+                        .sheet(isPresented: $showMessageEditor) {
+                            BreakOverlayMessageEditor(
+                                customMessage: $settings.customMessage,
+                                messageFont: $settings.messageFont,
+                                messageColor: $settings.messageColor
+                            )
+                        }
 
-                // Countdown timer (draggable, resizable, & clickable to edit)
+                    // Progress bar
+                    progressBarView()
+                        .padding(40)
+
+                    Spacer()
+                }
+
+                // Countdown timer (draggable, resizable, & clickable to edit).
+                // Positioned absolutely within the ZStack/preview bounds, not
+                // inside the VStack's layout flow.
+                // IMPORTANT: all interaction modifiers (.gesture, .onTapGesture,
+                // .onHover) must be attached BEFORE .position(). .position()
+                // returns a view that takes all offered space with its child
+                // centered at the given point — any modifier chained after it
+                // applies to that full-size wrapper, not to the glyphs. Attaching
+                // interaction after .position() would make the countdown's tap/
+                // drag/hover targets cover the entire preview, silently stealing
+                // the message text's tap gesture underneath it.
                 Text("5:00")
-                    .font(.custom(settings.validatedFont(settings.countdownFont), size: settings.countdownSize))
+                    .font(settings.resolvedFont(name: settings.countdownFont, size: liveSize))
                     .foregroundColor(settings.countdownColor)
-                    .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 400),
-                            y: CGFloat((settings.countdownPositionY - 0.5) * 400))
                     .gesture(
                         SimultaneousGesture(
-                            DragGesture()
-                                .onChanged { value in
-                                    let screenBounds = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
-                                    let newX = (value.location.x / screenBounds.width).clamped(to: 0...1)
-                                    let newY = (value.location.y / screenBounds.height).clamped(to: 0...1)
-                                    settings.countdownPositionX = newX
-                                    settings.countdownPositionY = newY
+                            DragGesture(coordinateSpace: .named("preview"))
+                                .updating($dragTranslation) { value, state, _ in
+                                    state = value.translation
+                                }
+                                .onEnded { value in
+                                    let final = BreakOverlayMath.positionFraction(
+                                        committed: (settings.countdownPositionX, settings.countdownPositionY),
+                                        translation: value.translation,
+                                        in: proxy.size
+                                    )
+                                    settings.countdownPositionX = final.x
+                                    settings.countdownPositionY = final.y
                                 },
                             MagnifyGesture()
-                                .onChanged { value in
-                                    let newSize = settings.countdownSize * Double(value.magnification)
-                                    settings.countdownSize = newSize.clamped(to: 12...72)
+                                .updating($pinchMagnification) { value, state, _ in
+                                    state = value.magnification
+                                }
+                                .onEnded { value in
+                                    settings.countdownSize = BreakOverlayMath.scaledSize(
+                                        base: settings.countdownSize,
+                                        magnification: value.magnification
+                                    )
                                 }
                         )
                     )
@@ -70,27 +118,54 @@ struct BreakOverlayPreviewView: View {
                     }
                     .onHover { hovering in
                         if hovering {
-                            NSCursor.openHand.push()
+                            NSCursor.openHand.set()
                         } else {
-                            NSCursor.pop()
+                            NSCursor.arrow.set()
                         }
                     }
-
-                // Progress bar (placeholder)
-                ProgressView(value: 0.5)
-                    .tint(settings.progressBarColor)
-                    .padding(40)
-
-                Spacer()
+                    .position(
+                        x: CGFloat(liveFraction.x) * proxy.size.width,
+                        y: CGFloat(liveFraction.y) * proxy.size.height
+                    )
             }
+            .coordinateSpace(.named("preview"))
         }
         .ignoresSafeArea()
+        .onDisappear {
+            // Guarantee the cursor is restored even if this view disappears
+            // mid-hover (e.g. sheet presentation interrupts an onHover exit).
+            NSCursor.arrow.set()
+        }
         .sheet(isPresented: $showCountdownEditor) {
             BreakOverlayCountdownEditor(
                 countdownFont: $settings.countdownFont,
                 countdownSize: $settings.countdownSize,
                 countdownColor: $settings.countdownColor
             )
+        }
+    }
+
+    @ViewBuilder
+    private func progressBarView() -> some View {
+        switch settings.progressBarStyleEnum {
+        case .bar:
+            ProgressView(value: 0.5)
+                .tint(settings.progressBarColor)
+                .scaleEffect(x: 1, y: settings.progressBarThickness, anchor: .center)
+        case .dualBar:
+            VStack(spacing: 4) {
+                ProgressView(value: 0.5)
+                    .tint(settings.progressBarColor)
+                    .scaleEffect(x: 1, y: settings.progressBarThickness, anchor: .center)
+                ProgressView(value: 0.5)
+                    .tint(settings.progressBarColor.opacity(0.5))
+                    .scaleEffect(x: 1, y: settings.progressBarThickness, anchor: .center)
+            }
+        case .circular:
+            ProgressView(value: 0.5)
+                .progressViewStyle(.circular)
+                .tint(settings.progressBarColor)
+                .scaleEffect(settings.progressBarThickness)
         }
     }
 
@@ -127,13 +202,7 @@ struct BlurredBackgroundView: View {
     }
 }
 
-extension Comparable {
-    func clamped(to range: ClosedRange<Self>) -> Self {
-        return min(max(self, range.lowerBound), range.upperBound)
-    }
-}
-
 #Preview {
-    @State var settings = BreakOverlayCustomizationSettings()
+    @Previewable @State var settings = BreakOverlayCustomizationSettings()
     return BreakOverlayPreviewView(settings: $settings)
 }
