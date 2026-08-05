@@ -2,23 +2,25 @@ import SwiftUI
 
 struct BreakCustomizationSettingsView: View {
     @State private var settings = BreakOverlayCustomizationSettings()
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack {
-            Color.gray.opacity(0.1).ignoresSafeArea()
+        ZStack(alignment: .topTrailing) {
+            // Full-screen preview behind
+            BreakOverlayPreviewView(settings: $settings)
 
-            VStack {
-                Text("Break Customization")
-                    .font(.title2)
-                    .padding()
-
-                Text("(Customization UI will go here)")
-                    .foregroundColor(.gray)
+            // Floating customization panel in top-right corner
+            VStack(alignment: .trailing) {
+                BreakOverlayCustomizationPanel(settings: $settings, onDone: {
+                    dismiss()
+                })
+                .padding()
 
                 Spacer()
             }
-            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
+        .ignoresSafeArea()
     }
 }
 
