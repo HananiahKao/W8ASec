@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BreakOverlayPreviewView: View {
     @Binding var settings: BreakOverlayCustomizationSettings
+    @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
         ZStack {
@@ -24,7 +25,11 @@ struct BreakOverlayPreviewView: View {
                 // Countdown timer (placeholder)
                 Text("5:00")
                     .font(.system(size: 60, weight: .bold, design: .monospaced))
-                    .foregroundColor(settings.countdownColor)
+                    .foregroundColor(
+                        colorScheme == .dark
+                            ? settings.countdownColor.opacity(0.9)
+                            : settings.countdownColor
+                    )
 
                 // Progress bar (placeholder)
                 ProgressView(value: 0.5)

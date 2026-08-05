@@ -9,6 +9,7 @@ struct BreakOverlayView: View {
     @AppStorage("breakDurationMinutes") private var breakDurationMinutes: Int = 5
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
     @State private var settings = BreakOverlayCustomizationSettings()
+    @Environment(\.colorScheme) var colorScheme
     let onDismiss: () -> Void
     private let holdDuration: Double = 2.0
 
@@ -45,7 +46,11 @@ struct BreakOverlayView: View {
                 VStack(spacing: 20) {
                     Text("\(timeRemaining / 60):\(String(format: "%02d", timeRemaining % 60))")
                         .font(.system(size: settings.countdownSize, weight: .bold, design: .monospaced))
-                        .foregroundColor(settings.countdownColor)
+                        .foregroundColor(
+                            colorScheme == .dark
+                                ? settings.countdownColor.opacity(0.9)
+                                : settings.countdownColor
+                        )
                         .monospacedDigit()
                         .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 200),
                                 y: CGFloat((settings.countdownPositionY - 0.5) * 200))
