@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BreakOverlayPreviewView: View {
     @Binding var settings: BreakOverlayCustomizationSettings
+    @State private var showCountdownEditor = false
 
     var body: some View {
         ZStack {
@@ -21,7 +22,7 @@ struct BreakOverlayPreviewView: View {
                     .font(.system(size: 18))
                     .foregroundColor(settings.messageColor)
 
-                // Countdown timer (draggable & resizable)
+                // Countdown timer (draggable, resizable, & clickable to edit)
                 Text("5:00")
                     .font(.system(size: settings.countdownSize, weight: .bold, design: .monospaced))
                     .foregroundColor(settings.countdownColor)
@@ -44,6 +45,9 @@ struct BreakOverlayPreviewView: View {
                                 }
                         )
                     )
+                    .onTapGesture {
+                        showCountdownEditor = true
+                    }
                     .onHover { hovering in
                         if hovering {
                             NSCursor.openHand.push()
@@ -61,6 +65,13 @@ struct BreakOverlayPreviewView: View {
             }
         }
         .ignoresSafeArea()
+        .sheet(isPresented: $showCountdownEditor) {
+            BreakOverlayCountdownEditor(
+                countdownFont: $settings.countdownFont,
+                countdownSize: $settings.countdownSize,
+                countdownColor: $settings.countdownColor
+            )
+        }
     }
 
     @ViewBuilder
