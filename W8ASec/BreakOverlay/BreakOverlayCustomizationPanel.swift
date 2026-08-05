@@ -14,6 +14,8 @@ struct BreakOverlayCustomizationPanel: View {
                         .font(.system(size: 14))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Toggle panel")
+                .accessibilityHint("Minimize or expand customization panel")
 
                 Text("Customize")
                     .font(.system(size: 13, weight: .semibold))
