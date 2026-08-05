@@ -8,8 +8,16 @@ struct BreakOverlayCustomizationSettings {
     @AppStorage("breakOverlay_countdownFont") var countdownFont: String = "San Francisco"
     @AppStorage("breakOverlay_countdownSize") var countdownSize: Double = 60
     @AppStorage("breakOverlay_countdownColorHex") var countdownColorHex: String = "accent"
-    @AppStorage("breakOverlay_countdownPositionX") var countdownPositionX: Double = 0.5
-    @AppStorage("breakOverlay_countdownPositionY") var countdownPositionY: Double = 0.5
+    @AppStorage("breakOverlay_countdownPositionX") var countdownPositionX: Double = 0.5 {
+        didSet {
+            countdownPositionX = countdownPositionX.clamped(to: 0...1)
+        }
+    }
+    @AppStorage("breakOverlay_countdownPositionY") var countdownPositionY: Double = 0.5 {
+        didSet {
+            countdownPositionY = countdownPositionY.clamped(to: 0...1)
+        }
+    }
 
     @AppStorage("breakOverlay_customMessage") var customMessage: String = "Time to take a break"
     @AppStorage("breakOverlay_messageFont") var messageFont: String = "San Francisco"
@@ -49,6 +57,11 @@ struct BreakOverlayCustomizationSettings {
             countdownPositionX = newValue.x
             countdownPositionY = newValue.y
         }
+    }
+
+    func validatedFont(_ fontName: String) -> String {
+        let availableFonts = NSFontManager.shared.availableFonts
+        return availableFonts.contains(fontName) ? fontName : "San Francisco"
     }
 
     var backgroundStyleEnum: BackgroundStyle {
@@ -107,5 +120,11 @@ struct BreakOverlayCustomizationSettings {
         case bar = "bar"
         case dualBar = "dualBar"
         case circular = "circular"
+    }
+}
+
+extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double {
+        return min(max(self, range.lowerBound), range.upperBound)
     }
 }

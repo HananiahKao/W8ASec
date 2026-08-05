@@ -44,7 +44,7 @@ struct BreakOverlayPreviewView: View {
 
                 // Countdown timer (draggable, resizable, & clickable to edit)
                 Text("5:00")
-                    .font(.system(size: settings.countdownSize, weight: .bold, design: .monospaced))
+                    .font(.custom(settings.validatedFont(settings.countdownFont), size: settings.countdownSize))
                     .foregroundColor(settings.countdownColor)
                     .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 400),
                             y: CGFloat((settings.countdownPositionY - 0.5) * 400))
