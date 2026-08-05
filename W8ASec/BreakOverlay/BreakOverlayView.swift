@@ -8,12 +8,34 @@ struct BreakOverlayView: View {
     @State private var spaceHoldTimer: Timer?
     @AppStorage("breakDurationMinutes") private var breakDurationMinutes: Int = 5
     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
+    @State private var settings = BreakOverlayCustomizationSettings()
     let onDismiss: () -> Void
     private let holdDuration: Double = 2.0
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Group {
+                switch settings.backgroundStyleEnum {
+                case .blur:
+                    ZStack {
+                        Color(.windowBackgroundColor)
+                            .blur(radius: CGFloat(settings.blurIntensity * 20))
+
+                        settings.backgroundColor
+                            .opacity(settings.blurIntensity * 0.3)
+                    }
+                    .ignoresSafeArea()
+
+                case .solid:
+                    settings.backgroundColor
+                        .ignoresSafeArea()
+
+                case .glass:
+                    settings.backgroundColor
+                        .opacity(0.3)
+                        .ignoresSafeArea()
+                }
+            }
 
             VStack(spacing: 40) {
                 Text("Time to take a break!")
@@ -22,9 +44,11 @@ struct BreakOverlayView: View {
 
                 VStack(spacing: 20) {
                     Text("\(timeRemaining / 60):\(String(format: "%02d", timeRemaining % 60))")
-                        .font(.system(size: 80, weight: .bold, design: .monospaced))
-                        .foregroundColor(.white)
+                        .font(.system(size: settings.countdownSize, weight: .bold, design: .monospaced))
+                        .foregroundColor(settings.countdownColor)
                         .monospacedDigit()
+                        .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 200),
+                                y: CGFloat((settings.countdownPositionY - 0.5) * 200))
 
                     if timeRemaining <= 10 {
                         Text("Time's almost up!")
@@ -39,8 +63,8 @@ struct BreakOverlayView: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(.yellow)
                     } else if isHoldingSpace {
-                        ProgressView(value: min(holdProgress, 1.0), total: 1.0)
-                            .tint(.white)
+                        ProgressView(value: Double(breakDurationMinutes * 60 - timeRemaining) / Double(breakDurationMinutes * 60), total: 1.0)
+                            .tint(settings.progressBarColor)
                             .frame(width: 200)
                         Text("Keep holding...")
                             .font(.system(size: 14))
