@@ -1,0 +1,12 @@
+{
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/Components/BreakOverlayBackgroundStylePicker.swift" : {
+    "abi-baseline-json" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec.abi.json",
+    "const-values" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.swiftconstvalues",
+    "dependencies" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.d",
+    "diagnostics" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.dia",
+    "objc-header" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-Swift.h",
+    "swiftdoc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec.swiftdoc",
+    "swiftmodule" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec.swiftmodule",
+    "swiftsourceinfo" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec.swiftsourceinfo"
+  }
+}

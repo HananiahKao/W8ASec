@@ -1,0 +1,5 @@
+---
+triple:          'x86_64-apple-darwin'
+binary-path:     '/Users/hananiah/Developer/W8ASec/build/Release/W8ASec.app/Contents/MacOS/W8ASec'
+relocations:     []
+...

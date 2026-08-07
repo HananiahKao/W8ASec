@@ -195,7 +195,7 @@ struct BlurredBackgroundView: View {
                 .blur(radius: CGFloat(intensity * 20))
 
             color
-                .opacity(intensity * 0.3)
+                .opacity(intensity)
                 .ignoresSafeArea()
         }
         .ignoresSafeArea()

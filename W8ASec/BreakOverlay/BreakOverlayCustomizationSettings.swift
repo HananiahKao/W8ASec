@@ -2,8 +2,8 @@ import SwiftUI
 
 struct BreakOverlayCustomizationSettings {
     @AppStorage("breakOverlay_backgroundStyle") var backgroundStyle: String = "blur"
-    @AppStorage("breakOverlay_blurIntensity") var blurIntensity: Double = 0.7
-    @AppStorage("breakOverlay_backgroundColorHex") var backgroundColorHex: String = "accent"
+    @AppStorage("breakOverlay_blurIntensity") var blurIntensity: Double = 0.5
+    @AppStorage("breakOverlay_backgroundColorHex") var backgroundColorHex: String = "#FFFFFF"
 
     @AppStorage("breakOverlay_countdownFont") var countdownFont: String = "San Francisco"
     @AppStorage("breakOverlay_countdownSize") var countdownSize: Double = 60

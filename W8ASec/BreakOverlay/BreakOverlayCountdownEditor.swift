@@ -160,7 +160,8 @@ struct BreakOverlayCountdownEditor: View {
             "Comic Sans MS",
             "Impact",
             "Palatino",
-            "Garamond"
+            "Garamond",
+            "Monaco"
         ]
     }
 }

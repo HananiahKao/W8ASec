@@ -1,0 +1,2 @@
+Target dependency graph (1 target)
+Target 'W8ASec' in project 'W8ASec' (no dependencies)

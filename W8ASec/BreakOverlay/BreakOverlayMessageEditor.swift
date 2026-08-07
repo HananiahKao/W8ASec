@@ -147,7 +147,8 @@ struct BreakOverlayMessageEditor: View {
             "Comic Sans MS",
             "Impact",
             "Palatino",
-            "Garamond"
+            "Garamond",
+            "Monaco"
         ]
     }
 }

@@ -1,0 +1,106 @@
+{
+  "" : {
+    "const-values" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.swiftconstvalues",
+    "dependencies" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.d",
+    "diagnostics" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.dia",
+    "emit-module-dependencies" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary-emit-module.dia",
+    "pch" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASec-primary.swiftdeps"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/AppDelegate.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/AppDelegate.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/AppDelegate.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/AppDelegate.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayCountdownEditor.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCountdownEditor.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCountdownEditor.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCountdownEditor.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayCustomizationPanel.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCustomizationPanel.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCustomizationPanel.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCustomizationPanel.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayCustomizationSettings.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCustomizationSettings.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCustomizationSettings.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayCustomizationSettings.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayMessageEditor.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayMessageEditor.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayMessageEditor.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayMessageEditor.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayPreviewView.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayPreviewView.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayPreviewView.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayPreviewView.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayUtilities.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayUtilities.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayUtilities.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayUtilities.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayView.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayView.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayView.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayView.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayWindowController.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayWindowController.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayWindowController.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayWindowController.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/Components/BreakOverlayBackgroundStylePicker.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayBackgroundStylePicker.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayBackgroundStylePicker.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayBackgroundStylePicker.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/Components/BreakOverlayColorPalette.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayColorPalette.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayColorPalette.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayColorPalette.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/Components/BreakOverlayProgressBarStylePicker.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayProgressBarStylePicker.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayProgressBarStylePicker.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakOverlayProgressBarStylePicker.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/Scheduling/BreakScheduler.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakScheduler.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakScheduler.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakScheduler.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/Settings/BreakCustomizationSettingsView.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakCustomizationSettingsView.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakCustomizationSettingsView.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/BreakCustomizationSettingsView.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/Settings/LaunchAtLoginManager.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/LaunchAtLoginManager.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/LaunchAtLoginManager.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/LaunchAtLoginManager.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/Settings/SettingsView.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/SettingsView.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/SettingsView.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/SettingsView.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/Settings/SettingsWindowController.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/SettingsWindowController.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/SettingsWindowController.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/SettingsWindowController.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/W8ASec/W8ASecApp.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASecApp.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASecApp.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/W8ASecApp.o"
+  },
+  "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/DerivedSources/GeneratedAssetSymbols.swift" : {
+    "index-unit-output-path" : "/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "llvm-bc" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
+    "object" : "/Users/hananiah/Developer/W8ASec/build/W8ASec.build/Release/W8ASec.build/Objects-normal/arm64/GeneratedAssetSymbols.o"
+  }
+}

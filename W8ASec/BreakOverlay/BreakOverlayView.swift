@@ -23,7 +23,7 @@ struct BreakOverlayView: View {
                             .blur(radius: CGFloat(settings.blurIntensity * 20))
 
                         settings.backgroundColor
-                            .opacity(settings.blurIntensity * 0.3)
+                            .opacity(settings.blurIntensity)
                     }
                     .ignoresSafeArea()
 
@@ -43,24 +43,16 @@ struct BreakOverlayView: View {
                     .font(.system(size: 32, weight: .bold))
                     .foregroundColor(.white)
 
-                VStack(spacing: 20) {
-                    Text("\(timeRemaining / 60):\(String(format: "%02d", timeRemaining % 60))")
-                        .font(.system(size: settings.countdownSize, weight: .bold, design: .monospaced))
-                        .foregroundColor(
-                            colorScheme == .dark
-                                ? settings.countdownColor.opacity(0.9)
-                                : settings.countdownColor
-                        )
-                        .monospacedDigit()
-                        .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 200),
-                                y: CGFloat((settings.countdownPositionY - 0.5) * 200))
-
-                    if timeRemaining <= 10 {
-                        Text("Time's almost up!")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.red)
-                    }
-                }
+                Text("\(timeRemaining / 60):\(String(format: "%02d", timeRemaining % 60))")
+                    .font(.system(size: settings.countdownSize, weight: .bold, design: .monospaced))
+                    .foregroundColor(
+                        colorScheme == .dark
+                            ? settings.countdownColor.opacity(0.9)
+                            : settings.countdownColor
+                    )
+                    .monospacedDigit()
+                    .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 200),
+                            y: CGFloat((settings.countdownPositionY - 0.5) * 200))
 
                 VStack(spacing: 12) {
                     if forceBreakEnabled {

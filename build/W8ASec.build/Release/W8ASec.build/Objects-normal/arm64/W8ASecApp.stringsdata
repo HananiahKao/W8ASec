@@ -1,0 +1,48 @@
+{
+  "source": "/Users/hananiah/Developer/W8ASec/W8ASec/W8ASecApp.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "W8ASec",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 16
+        }
+      },
+      {
+        "comment": "",
+        "key": "W8ASec",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 31
+        }
+      },
+      {
+        "comment": "",
+        "key": "Break in %@",
+        "location": {
+          "startingColumn": 23,
+          "startingLine": 40
+        }
+      },
+      {
+        "comment": "",
+        "key": "Skip Next Break",
+        "location": {
+          "startingColumn": 27,
+          "startingLine": 57
+        }
+      },
+      {
+        "comment": "",
+        "key": "Settings",
+        "location": {
+          "startingColumn": 23,
+          "startingLine": 69
+        }
+      }
+    ]
+  },
+  "version": 1
+}

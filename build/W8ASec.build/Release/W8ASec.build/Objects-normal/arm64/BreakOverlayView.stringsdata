@@ -1,0 +1,48 @@
+{
+  "source": "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Time to take a break!",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 42
+        }
+      },
+      {
+        "comment": "",
+        "key": "%lld:%@",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 46
+        }
+      },
+      {
+        "comment": "",
+        "key": "Force Break Mode — Cannot be skipped",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 59
+        }
+      },
+      {
+        "comment": "",
+        "key": "Keep holding...",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 66
+        }
+      },
+      {
+        "comment": "",
+        "key": "Hold spacebar for 2 seconds to skip",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 70
+        }
+      }
+    ]
+  },
+  "version": 1
+}

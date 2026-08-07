@@ -1,0 +1,880 @@
+ .../BreakOverlay/BreakOverlayCountdownEditor.swift | 179 +++++++++++++++++++++
+ .../BreakOverlayCustomizationPanel.swift           |  34 ++--
+ .../BreakOverlayCustomizationSettings.swift        |  23 ++-
+ .../BreakOverlay/BreakOverlayMessageEditor.swift   | 166 +++++++++++++++++++
+ W8ASec/BreakOverlay/BreakOverlayPreviewView.swift  |  71 +++++++-
+ .../Components/BreakOverlayColorPalette.swift      |  12 ++
+ .../Settings/BreakCustomizationSettingsView.swift  |  22 +--
+ W8ASec/Settings/SettingsView.swift                 |  78 ++++-----
+ 8 files changed, 516 insertions(+), 69 deletions(-)
+bf5583a feat: add edge case handling (position clamping, font validation)
+0f6617e feat: add accessibility labels to customization panel
+11ffc9d Fix: wrap SettingsView in NavigationStack to enable Break Customization link
+1df4f2a Integrate floating panel + preview + live binding into BreakCustomizationSettingsView
+e31d6e6 Add message text editor modal with font, color, and text customization
+0dfc469 Add click-to-edit modal for countdown timer settings
+ff36161 Add MagnifyGesture to countdown timer for pinch-to-resize functionality
+5e56c8c feat: make countdown timer draggable with position persistence
+diff --git a/W8ASec/BreakOverlay/BreakOverlayCountdownEditor.swift b/W8ASec/BreakOverlay/BreakOverlayCountdownEditor.swift
+new file mode 100644
+index 0000000..84945a2
+--- /dev/null
++++ b/W8ASec/BreakOverlay/BreakOverlayCountdownEditor.swift
+@@ -0,0 +1,179 @@
++import SwiftUI
++
++struct BreakOverlayCountdownEditor: View {
++    @Binding var countdownFont: String
++    @Binding var countdownSize: Double
++    @Binding var countdownColor: Color
++    @Environment(\.dismiss) var dismiss
++
++    @State private var showMoreFonts = false
++
++    let curatedFonts: [(String, String)] = [
++        ("San Francisco", "San Francisco"),
++        ("Courier New", "Courier New"),
++        ("Arial", "Arial"),
++        ("Times New Roman", "Times New Roman"),
++        ("Menlo", "Menlo"),
++        ("Monaco", "Monaco")
++    ]
++
++    var body: some View {
++        VStack(spacing: 24) {
++            // Header
++            HStack {
++                Text("Countdown Timer Settings")
++                    .font(.headline)
++                Spacer()
++                Button(action: { dismiss() }) {
++                    Image(systemName: "xmark.circle.fill")
++                        .foregroundColor(.secondary)
++                }
++                .buttonStyle(.plain)
++            }
++            .padding()
++
++            ScrollView {
++                VStack(spacing: 20) {
++                    // Font Selection
++                    VStack(alignment: .leading, spacing: 8) {
++                        Text("Font")
++                            .font(.subheadline)
++                            .fontWeight(.semibold)
++
++                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
++                            ForEach(curatedFonts, id: \.0) { displayName, fontName in
++                                fontButton(displayName, fontName)
++                            }
++                        }
++
++                        if showMoreFonts {
++                            VStack(spacing: 8) {
++                                Divider()
++                                Picker("Additional Fonts", selection: $countdownFont) {
++                                    ForEach(additionalFonts, id: \.self) { font in
++                                        Text(font).tag(font)
++                                    }
++                                }
++                                .pickerStyle(.menu)
++                            }
++                        }
++
++                        Button(action: { showMoreFonts.toggle() }) {
++                            HStack {
++                                Image(systemName: "plus.circle.fill")
++                                Text(showMoreFonts ? "Hide More Fonts" : "More Fonts")
++                            }
++                            .font(.system(size: 12, weight: .semibold))
++                            .foregroundColor(.accentColor)
++                        }
++                        .buttonStyle(.plain)
++                    }
++
++                    Divider()
++
++                    // Size Selection
++                    VStack(alignment: .leading, spacing: 8) {
++                        HStack {
++                            Text("Size")
++                                .font(.subheadline)
++                                .fontWeight(.semibold)
++                            Spacer()
++                            Text("\(Int(countdownSize))pt")
++                                .font(.caption)
++                                .foregroundColor(.secondary)
++                        }
++
++                        Slider(value: $countdownSize, in: 12...72, step: 1)
++
++                        HStack(spacing: 12) {
++                            Text("12")
++                                .font(.caption2)
++                                .foregroundColor(.secondary)
++                            Spacer()
++                            Text("72")
++                                .font(.caption2)
++                                .foregroundColor(.secondary)
++                        }
++                    }
++
++                    Divider()
++
++                    // Color Selection
++                    VStack(alignment: .leading, spacing: 12) {
++                        Text("Color")
++                            .font(.subheadline)
++                            .fontWeight(.semibold)
++
++                        BreakOverlayColorPalette(selectedColor: $countdownColor)
++                    }
++
++                    Spacer()
++                }
++                .padding()
++            }
++
++            // Footer
++            Button(action: { dismiss() }) {
++                Text("Done")
++                    .font(.system(size: 14, weight: .semibold))
++                    .foregroundColor(.white)
++                    .frame(maxWidth: .infinity)
++                    .padding(12)
++                    .background(Color.accentColor)
++                    .cornerRadius(8)
++            }
++            .buttonStyle(.plain)
++            .padding()
++        }
++        .frame(width: 340, height: 500)
++        .background(Color(nsColor: .controlBackgroundColor))
++        .cornerRadius(12)
++    }
++
++    @ViewBuilder
++    private func fontButton(_ displayName: String, _ fontName: String) -> some View {
++        Button(action: { countdownFont = fontName }) {
++            VStack(spacing: 4) {
++                Text("5:00")
++                    .font(.system(size: 20, weight: .bold, design: .monospaced))
++                    .foregroundColor(.primary)
++                Text(displayName)
++                    .font(.caption)
++                    .foregroundColor(.secondary)
++            }
++            .frame(maxWidth: .infinity)
++            .padding(8)
++            .background(countdownFont == fontName ? Color.accentColor.opacity(0.2) : Color.clear)
++            .border(countdownFont == fontName ? Color.accentColor : Color.clear, width: 2)
++            .cornerRadius(6)
++        }
++        .buttonStyle(.plain)
++    }
++
++    private var additionalFonts: [String] {
++        [
++            "Courier",
++            "Helvetica",
++            "Verdana",
++            "Georgia",
++            "Trebuchet MS",
++            "Comic Sans MS",
++            "Impact",
++            "Palatino",
++            "Garamond"
++        ]
++    }
++}
++
++#Preview {
++    @State var font = "San Francisco"
++    @State var size = 60.0
++    @State var color = Color.accentColor
++
++    return BreakOverlayCountdownEditor(
++        countdownFont: $font,
++        countdownSize: $size,
++        countdownColor: $color
++    )
++    .padding()
++}
+diff --git a/W8ASec/BreakOverlay/BreakOverlayCustomizationPanel.swift b/W8ASec/BreakOverlay/BreakOverlayCustomizationPanel.swift
+index 78b87a5..227e8d4 100644
+--- a/W8ASec/BreakOverlay/BreakOverlayCustomizationPanel.swift
++++ b/W8ASec/BreakOverlay/BreakOverlayCustomizationPanel.swift
+@@ -1,25 +1,28 @@
+ import SwiftUI
+ 
+ struct BreakOverlayCustomizationPanel: View {
+     @Binding var settings: BreakOverlayCustomizationSettings
+     @State private var isExpanded = true
++    let onDone: () -> Void
+ 
+     var body: some View {
+         VStack(spacing: 16) {
+             // Header
+             HStack {
+                 Button(action: { isExpanded.toggle() }) {
+                     Image(systemName: isExpanded ? "minus.circle" : "plus.circle")
+                         .font(.system(size: 14))
+                 }
+                 .buttonStyle(.plain)
++                .accessibilityLabel("Toggle panel")
++                .accessibilityHint("Minimize or expand customization panel")
+ 
+                 Text("Customize")
+                     .font(.system(size: 13, weight: .semibold))
+ 
+                 Spacer()
+             }
+             .padding(.horizontal, 12)
+             .padding(.vertical, 8)
+ 
+             if isExpanded {
+@@ -108,37 +111,38 @@ struct BreakOverlayCustomizationPanel: View {
+                         .frame(width: 20)
+                     }
+ 
+                     Slider(value: $settings.progressBarThickness, in: 1.0...3.0)
+                         .tint(.accentColor)
+                 }
+                 .padding(12)
+                 .background(Color(.controlBackgroundColor))
+                 .cornerRadius(6)
+ 
+-                // Done Button
+-                Button(action: {}) {
+-                    HStack {
+-                        Image(systemName: "checkmark.circle.fill")
+-                        Text("Done")
+-                    }
+-                    .font(.system(size: 13, weight: .semibold))
+-                    .frame(maxWidth: .infinity)
+-                    .padding(.vertical, 8)
+-                    .foregroundColor(.white)
+-                    .background(Color.accentColor)
+-                    .cornerRadius(6)
++            }
++
++            // Done Button (always visible)
++            Button(action: { onDone() }) {
++                HStack {
++                    Image(systemName: "checkmark.circle.fill")
++                    Text("Done")
+                 }
+-                .buttonStyle(.plain)
++                .font(.system(size: 13, weight: .semibold))
++                .frame(maxWidth: .infinity)
++                .padding(.vertical, 8)
++                .foregroundColor(.white)
++                .background(Color.accentColor)
++                .cornerRadius(6)
+             }
++            .buttonStyle(.plain)
+         }
+         .padding(12)
+         .background(Color(.controlBackgroundColor))
+         .cornerRadius(8)
+-        .frame(width: 280)
++        .frame(minWidth: 280)
+     }
+ }
+ 
+ #Preview {
+     @State var settings = BreakOverlayCustomizationSettings()
+-    return BreakOverlayCustomizationPanel(settings: $settings)
++    return BreakOverlayCustomizationPanel(settings: $settings, onDone: {})
+ }
+diff --git a/W8ASec/BreakOverlay/BreakOverlayCustomizationSettings.swift b/W8ASec/BreakOverlay/BreakOverlayCustomizationSettings.swift
+index 08d3152..32735ea 100644
+--- a/W8ASec/BreakOverlay/BreakOverlayCustomizationSettings.swift
++++ b/W8ASec/BreakOverlay/BreakOverlayCustomizationSettings.swift
+@@ -1,22 +1,30 @@
+ import SwiftUI
+ 
+ struct BreakOverlayCustomizationSettings {
+     @AppStorage("breakOverlay_backgroundStyle") var backgroundStyle: String = "blur"
+     @AppStorage("breakOverlay_blurIntensity") var blurIntensity: Double = 0.7
+     @AppStorage("breakOverlay_backgroundColorHex") var backgroundColorHex: String = "accent"
+ 
+     @AppStorage("breakOverlay_countdownFont") var countdownFont: String = "San Francisco"
+     @AppStorage("breakOverlay_countdownSize") var countdownSize: Double = 60
+     @AppStorage("breakOverlay_countdownColorHex") var countdownColorHex: String = "accent"
+-    @AppStorage("breakOverlay_countdownPositionX") var countdownPositionX: Double = 0.5
+-    @AppStorage("breakOverlay_countdownPositionY") var countdownPositionY: Double = 0.5
++    @AppStorage("breakOverlay_countdownPositionX") var countdownPositionX: Double = 0.5 {
++        didSet {
++            countdownPositionX = countdownPositionX.clamped(to: 0...1)
++        }
++    }
++    @AppStorage("breakOverlay_countdownPositionY") var countdownPositionY: Double = 0.5 {
++        didSet {
++            countdownPositionY = countdownPositionY.clamped(to: 0...1)
++        }
++    }
+ 
+     @AppStorage("breakOverlay_customMessage") var customMessage: String = "Time to take a break"
+     @AppStorage("breakOverlay_messageFont") var messageFont: String = "San Francisco"
+     @AppStorage("breakOverlay_messageColorHex") var messageColorHex: String = "accent"
+ 
+     @AppStorage("breakOverlay_progressBarStyle") var progressBarStyle: String = "bar"
+     @AppStorage("breakOverlay_progressBarThickness") var progressBarThickness: Double = 2.0
+     @AppStorage("breakOverlay_progressBarColorHex") var progressBarColorHex: String = "accent"
+ 
+     // MARK: - Color Accessors
+@@ -44,20 +52,25 @@ struct BreakOverlayCustomizationSettings {
+     // MARK: - Helper Methods
+ 
+     var countdownPosition: CGPoint {
+         get { CGPoint(x: countdownPositionX, y: countdownPositionY) }
+         set {
+             countdownPositionX = newValue.x
+             countdownPositionY = newValue.y
+         }
+     }
+ 
++    func validatedFont(_ fontName: String) -> String {
++        let availableFonts = NSFontManager.shared.availableFonts
++        return availableFonts.contains(fontName) ? fontName : "San Francisco"
++    }
++
+     var backgroundStyleEnum: BackgroundStyle {
+         BackgroundStyle(rawValue: backgroundStyle) ?? .blur
+     }
+ 
+     var progressBarStyleEnum: ProgressBarStyle {
+         ProgressBarStyle(rawValue: progressBarStyle) ?? .bar
+     }
+ 
+     // MARK: - Color Conversion
+ 
+@@ -102,10 +115,16 @@ struct BreakOverlayCustomizationSettings {
+         case solid = "solid"
+         case glass = "glass"
+     }
+ 
+     enum ProgressBarStyle: String, CaseIterable {
+         case bar = "bar"
+         case dualBar = "dualBar"
+         case circular = "circular"
+     }
+ }
++
++extension Double {
++    func clamped(to range: ClosedRange<Double>) -> Double {
++        return min(max(self, range.lowerBound), range.upperBound)
++    }
++}
+diff --git a/W8ASec/BreakOverlay/BreakOverlayMessageEditor.swift b/W8ASec/BreakOverlay/BreakOverlayMessageEditor.swift
+new file mode 100644
+index 0000000..2bf2757
+--- /dev/null
++++ b/W8ASec/BreakOverlay/BreakOverlayMessageEditor.swift
+@@ -0,0 +1,166 @@
++import SwiftUI
++
++struct BreakOverlayMessageEditor: View {
++    @Binding var customMessage: String
++    @Binding var messageFont: String
++    @Binding var messageColor: Color
++    @Environment(\.dismiss) var dismiss
++
++    @State private var showMoreFonts = false
++
++    let curatedFonts: [(String, String)] = [
++        ("San Francisco", "San Francisco"),
++        ("Courier New", "Courier New"),
++        ("Arial", "Arial"),
++        ("Times New Roman", "Times New Roman"),
++        ("Menlo", "Menlo"),
++        ("Monaco", "Monaco")
++    ]
++
++    var body: some View {
++        VStack(spacing: 24) {
++            // Header
++            HStack {
++                Text("Message Settings")
++                    .font(.headline)
++                Spacer()
++                Button(action: { dismiss() }) {
++                    Image(systemName: "xmark.circle.fill")
++                        .foregroundColor(.secondary)
++                }
++                .buttonStyle(.plain)
++            }
++            .padding()
++
++            ScrollView {
++                VStack(spacing: 20) {
++                    // Message Text Input
++                    VStack(alignment: .leading, spacing: 8) {
++                        Text("Message Text")
++                            .font(.subheadline)
++                            .fontWeight(.semibold)
++
++                        TextField("Enter message", text: $customMessage)
++                            .textFieldStyle(.roundedBorder)
++                            .padding(.vertical, 4)
++                    }
++
++                    Divider()
++
++                    // Font Selection
++                    VStack(alignment: .leading, spacing: 8) {
++                        Text("Font")
++                            .font(.subheadline)
++                            .fontWeight(.semibold)
++
++                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
++                            ForEach(curatedFonts, id: \.0) { displayName, fontName in
++                                fontButton(displayName, fontName)
++                            }
++                        }
++
++                        if showMoreFonts {
++                            VStack(spacing: 8) {
++                                Divider()
++                                Picker("Additional Fonts", selection: $messageFont) {
++                                    ForEach(additionalFonts, id: \.self) { font in
++                                        Text(font).tag(font)
++                                    }
++                                }
++                                .pickerStyle(.menu)
++                            }
++                        }
++
++                        Button(action: { showMoreFonts.toggle() }) {
++                            HStack {
++                                Image(systemName: "plus.circle.fill")
++                                Text(showMoreFonts ? "Hide More Fonts" : "More Fonts")
++                            }
++                            .font(.system(size: 12, weight: .semibold))
++                            .foregroundColor(.accentColor)
++                        }
++                        .buttonStyle(.plain)
++                    }
++
++                    Divider()
++
++                    // Color Selection
++                    VStack(alignment: .leading, spacing: 12) {
++                        Text("Color")
++                            .font(.subheadline)
++                            .fontWeight(.semibold)
++
++                        BreakOverlayColorPalette(selectedColor: $messageColor)
++                    }
++
++                    Spacer()
++                }
++                .padding()
++            }
++
++            // Footer
++            Button(action: { dismiss() }) {
++                Text("Done")
++                    .font(.system(size: 14, weight: .semibold))
++                    .foregroundColor(.white)
++                    .frame(maxWidth: .infinity)
++                    .padding(12)
++                    .background(Color.accentColor)
++                    .cornerRadius(8)
++            }
++            .buttonStyle(.plain)
++            .padding()
++        }
++        .frame(width: 340, height: 550)
++        .background(Color(nsColor: .controlBackgroundColor))
++        .cornerRadius(12)
++    }
++
++    @ViewBuilder
++    private func fontButton(_ displayName: String, _ fontName: String) -> some View {
++        Button(action: { messageFont = fontName }) {
++            VStack(spacing: 4) {
++                Text(customMessage.isEmpty ? "Message" : customMessage)
++                    .lineLimit(1)
++                    .font(.system(size: 14, weight: .semibold))
++                    .foregroundColor(.primary)
++                Text(displayName)
++                    .font(.caption)
++                    .foregroundColor(.secondary)
++            }
++            .frame(maxWidth: .infinity)
++            .padding(8)
++            .background(messageFont == fontName ? Color.accentColor.opacity(0.2) : Color.clear)
++            .border(messageFont == fontName ? Color.accentColor : Color.clear, width: 2)
++            .cornerRadius(6)
++        }
++        .buttonStyle(.plain)
++    }
++
++    private var additionalFonts: [String] {
++        [
++            "Courier",
++            "Helvetica",
++            "Verdana",
++            "Georgia",
++            "Trebuchet MS",
++            "Comic Sans MS",
++            "Impact",
++            "Palatino",
++            "Garamond"
++        ]
++    }
++}
++
++#Preview {
++    @State var message = "Time to take a break"
++    @State var font = "San Francisco"
++    @State var color = Color.accentColor
++
++    return BreakOverlayMessageEditor(
++        customMessage: $message,
++        messageFont: $font,
++        messageColor: $color
++    )
++    .padding()
++}
+diff --git a/W8ASec/BreakOverlay/BreakOverlayPreviewView.swift b/W8ASec/BreakOverlay/BreakOverlayPreviewView.swift
+index 84829a0..88a0156 100644
+--- a/W8ASec/BreakOverlay/BreakOverlayPreviewView.swift
++++ b/W8ASec/BreakOverlay/BreakOverlayPreviewView.swift
+@@ -1,47 +1,104 @@
+ import SwiftUI
+ 
+ struct BreakOverlayPreviewView: View {
+     @Binding var settings: BreakOverlayCustomizationSettings
++    @State private var showCountdownEditor = false
++    @State private var showMessageEditor = false
+ 
+     var body: some View {
+         ZStack {
+             // Background layer
+             backgroundView()
+ 
+             VStack {
+                 Text("Preview")
+                     .font(.headline)
+                     .foregroundColor(.white)
+                     .padding()
+ 
+                 Spacer()
+ 
+-                // Message text (placeholder)
++                // Message text (clickable to edit)
+                 Text(settings.customMessage)
+-                    .font(.system(size: 18))
++                    .font(settings.messageFont == "San Francisco"
++                          ? .system(size: 18)
++                          : .custom(settings.messageFont, size: 18))
+                     .foregroundColor(settings.messageColor)
++                    .onTapGesture {
++                        showMessageEditor = true
++                    }
++                    .onHover { hovering in
++                        if hovering {
++                            NSCursor.pointingHand.push()
++                        } else {
++                            NSCursor.pop()
++                        }
++                    }
++                    .sheet(isPresented: $showMessageEditor) {
++                        BreakOverlayMessageEditor(
++                            customMessage: $settings.customMessage,
++                            messageFont: $settings.messageFont,
++                            messageColor: $settings.messageColor
++                        )
++                    }
+ 
+-                // Countdown timer (placeholder)
++                // Countdown timer (draggable, resizable, & clickable to edit)
+                 Text("5:00")
+-                    .font(.system(size: 60, weight: .bold, design: .monospaced))
++                    .font(.custom(settings.validatedFont(settings.countdownFont), size: settings.countdownSize))
+                     .foregroundColor(settings.countdownColor)
++                    .offset(x: CGFloat((settings.countdownPositionX - 0.5) * 400),
++                            y: CGFloat((settings.countdownPositionY - 0.5) * 400))
++                    .gesture(
++                        SimultaneousGesture(
++                            DragGesture()
++                                .onChanged { value in
++                                    let screenBounds = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
++                                    let newX = (value.location.x / screenBounds.width).clamped(to: 0...1)
++                                    let newY = (value.location.y / screenBounds.height).clamped(to: 0...1)
++                                    settings.countdownPositionX = newX
++                                    settings.countdownPositionY = newY
++                                },
++                            MagnifyGesture()
++                                .onChanged { value in
++                                    let newSize = settings.countdownSize * Double(value.magnification)
++                                    settings.countdownSize = newSize.clamped(to: 12...72)
++                                }
++                        )
++                    )
++                    .onTapGesture {
++                        showCountdownEditor = true
++                    }
++                    .onHover { hovering in
++                        if hovering {
++                            NSCursor.openHand.push()
++                        } else {
++                            NSCursor.pop()
++                        }
++                    }
+ 
+                 // Progress bar (placeholder)
+                 ProgressView(value: 0.5)
+                     .tint(settings.progressBarColor)
+                     .padding(40)
+ 
+                 Spacer()
+             }
+         }
+         .ignoresSafeArea()
++        .sheet(isPresented: $showCountdownEditor) {
++            BreakOverlayCountdownEditor(
++                countdownFont: $settings.countdownFont,
++                countdownSize: $settings.countdownSize,
++                countdownColor: $settings.countdownColor
++            )
++        }
+     }
+ 
+     @ViewBuilder
+     private func backgroundView() -> some View {
+         switch settings.backgroundStyleEnum {
+         case .blur:
+             BlurredBackgroundView(intensity: settings.blurIntensity, color: settings.backgroundColor)
+         case .solid:
+             settings.backgroundColor
+                 .ignoresSafeArea()
+@@ -63,14 +120,20 @@ struct BlurredBackgroundView: View {
+                 .blur(radius: CGFloat(intensity * 20))
+ 
+             color
+                 .opacity(intensity * 0.3)
+                 .ignoresSafeArea()
+         }
+         .ignoresSafeArea()
+     }
+ }
+ 
++extension Comparable {
++    func clamped(to range: ClosedRange<Self>) -> Self {
++        return min(max(self, range.lowerBound), range.upperBound)
++    }
++}
++
+ #Preview {
+     @State var settings = BreakOverlayCustomizationSettings()
+     return BreakOverlayPreviewView(settings: $settings)
+ }
+diff --git a/W8ASec/BreakOverlay/Components/BreakOverlayColorPalette.swift b/W8ASec/BreakOverlay/Components/BreakOverlayColorPalette.swift
+index 2388b3d..761854c 100644
+--- a/W8ASec/BreakOverlay/Components/BreakOverlayColorPalette.swift
++++ b/W8ASec/BreakOverlay/Components/BreakOverlayColorPalette.swift
+@@ -20,20 +20,22 @@ struct BreakOverlayColorPalette: View {
+                     Button(action: { selectedColor = color }) {
+                         Circle()
+                             .fill(color)
+                             .frame(height: 36)
+                             .overlay(
+                                 Circle()
+                                     .stroke(Color.white, lineWidth: isSelected(color) ? 3 : 0)
+                             )
+                     }
+                     .buttonStyle(.plain)
++                    .accessibilityLabel("Color: \(colorName(color))")
++                    .accessibilityHint(isSelected(color) ? "Selected" : "Select this color")
+                 }
+             }
+ 
+             Button(action: { showMoreColors.toggle() }) {
+                 HStack {
+                     Image(systemName: "plus.circle.fill")
+                     Text("More Colors")
+                 }
+                 .font(.system(size: 12, weight: .semibold))
+                 .foregroundColor(.accentColor)
+@@ -43,17 +45,27 @@ struct BreakOverlayColorPalette: View {
+             if showMoreColors {
+                 ColorPicker("Custom Color", selection: $selectedColor)
+                     .font(.system(size: 12))
+             }
+         }
+     }
+ 
+     private func isSelected(_ color: Color) -> Bool {
+         selectedColor == color
+     }
++
++    private func colorName(_ color: Color) -> String {
++        if color == .red { return "Red" }
++        if color == .orange { return "Orange" }
++        if color == .yellow { return "Yellow" }
++        if color == .green { return "Green" }
++        if color == .blue { return "Blue" }
++        if color == .purple { return "Purple" }
++        return "Custom"
++    }
+ }
+ 
+ #Preview {
+     @State var color = Color.red
+     return BreakOverlayColorPalette(selectedColor: $color)
+         .padding()
+ }
+diff --git a/W8ASec/Settings/BreakCustomizationSettingsView.swift b/W8ASec/Settings/BreakCustomizationSettingsView.swift
+index bf5ac08..95cd8e3 100644
+--- a/W8ASec/Settings/BreakCustomizationSettingsView.swift
++++ b/W8ASec/Settings/BreakCustomizationSettingsView.swift
+@@ -1,27 +1,29 @@
+ import SwiftUI
+ 
+ struct BreakCustomizationSettingsView: View {
+     @State private var settings = BreakOverlayCustomizationSettings()
++    @Environment(\.dismiss) private var dismiss
+ 
+     var body: some View {
+-        ZStack {
+-            Color.gray.opacity(0.1).ignoresSafeArea()
++        ZStack(alignment: .topTrailing) {
++            // Full-screen preview behind
++            BreakOverlayPreviewView(settings: $settings)
+ 
+-            VStack {
+-                Text("Break Customization")
+-                    .font(.title2)
+-                    .padding()
+-
+-                Text("(Customization UI will go here)")
+-                    .foregroundColor(.gray)
++            // Floating customization panel in top-right corner
++            VStack(alignment: .trailing) {
++                BreakOverlayCustomizationPanel(settings: $settings, onDone: {
++                    dismiss()
++                })
++                .padding()
+ 
+                 Spacer()
+             }
+-            .padding()
++            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+         }
++        .ignoresSafeArea()
+     }
+ }
+ 
+ #Preview {
+     BreakCustomizationSettingsView()
+ }
+diff --git a/W8ASec/Settings/SettingsView.swift b/W8ASec/Settings/SettingsView.swift
+index 5f21762..b0df751 100644
+--- a/W8ASec/Settings/SettingsView.swift
++++ b/W8ASec/Settings/SettingsView.swift
+@@ -1,61 +1,63 @@
+ import SwiftUI
+ 
+ struct SettingsView: View {
+     @AppStorage("breakIntervalMinutes") private var breakIntervalMinutes: Int = 50
+     @AppStorage("breakDurationMinutes") private var breakDurationMinutes: Int = 5
+     @AppStorage("forceBreakEnabled") private var forceBreakEnabled: Bool = false
+     @AppStorage("breakEnabled") private var breakEnabled: Bool = true
+     @StateObject private var launchAtLoginManager = LaunchAtLoginManager()
+ 
+     var body: some View {
+-        Form {
+-            Section("Break Appearance") {
+-                NavigationLink(destination: BreakCustomizationSettingsView()) {
+-                    Label("Customize Break Overlay", systemImage: "paintbrush")
+-                }
+-            }
+-
+-            Section("Break Reminder") {
+-                Toggle("Enable Break Reminders", isOn: $breakEnabled)
+-
+-                if breakEnabled {
+-                    HStack {
+-                        Text("Interval: \(breakIntervalMinutes) minutes")
+-                        Spacer()
+-                        Stepper("", value: $breakIntervalMinutes, in: 5...120, step: 5)
+-                            .onChange(of: breakIntervalMinutes) { _, _ in
+-                                AppDelegate.shared?.breakScheduler?.updateIntervalIfChanged()
+-                            }
+-                    }
+-
+-                    HStack {
+-                        Text("Duration: \(breakDurationMinutes) minute\(breakDurationMinutes == 1 ? "" : "s")")
+-                        Spacer()
+-                        Stepper("", value: $breakDurationMinutes, in: 1...30, step: 1)
++        NavigationStack {
++            Form {
++                Section("Break Appearance") {
++                    NavigationLink(destination: BreakCustomizationSettingsView()) {
++                        Label("Customize Break Overlay", systemImage: "paintbrush")
+                     }
++                }
+ 
+-                    Toggle("Force Break Mode", isOn: $forceBreakEnabled)
+-                        .padding(.top, 8)
+-
+-                    if forceBreakEnabled {
+-                        Text("Break cannot be skipped or closed. All keyboard shortcuts are blocked.")
+-                            .font(.caption)
+-                            .foregroundColor(.secondary)
++                Section("Break Reminder") {
++                    Toggle("Enable Break Reminders", isOn: $breakEnabled)
++
++                    if breakEnabled {
++                        HStack {
++                            Text("Interval: \(breakIntervalMinutes) minutes")
++                            Spacer()
++                            Stepper("", value: $breakIntervalMinutes, in: 5...120, step: 5)
++                                .onChange(of: breakIntervalMinutes) { _, _ in
++                                    AppDelegate.shared?.breakScheduler?.updateIntervalIfChanged()
++                                }
++                        }
++
++                        HStack {
++                            Text("Duration: \(breakDurationMinutes) minute\(breakDurationMinutes == 1 ? "" : "s")")
++                            Spacer()
++                            Stepper("", value: $breakDurationMinutes, in: 1...30, step: 1)
++                        }
++
++                        Toggle("Force Break Mode", isOn: $forceBreakEnabled)
++                            .padding(.top, 8)
++
++                        if forceBreakEnabled {
++                            Text("Break cannot be skipped or closed. All keyboard shortcuts are blocked.")
++                                .font(.caption)
++                                .foregroundColor(.secondary)
++                        }
+                     }
+                 }
+-            }
+ 
+-            Section("Startup") {
+-                Text("Launch at login works after App Store distribution")
+-                    .font(.caption)
+-                    .foregroundColor(.secondary)
++                Section("Startup") {
++                    Text("Launch at login works after App Store distribution")
++                        .font(.caption)
++                        .foregroundColor(.secondary)
++                }
+             }
++            .formStyle(.grouped)
++            .padding()
+         }
+-        .formStyle(.grouped)
+-        .padding()
+     }
+ }
+ 
+ #Preview {
+     SettingsView()
+ }

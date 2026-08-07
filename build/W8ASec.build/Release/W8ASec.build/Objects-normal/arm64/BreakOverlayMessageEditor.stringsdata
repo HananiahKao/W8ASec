@@ -1,0 +1,80 @@
+{
+  "source": "/Users/hananiah/Developer/W8ASec/W8ASec/BreakOverlay/BreakOverlayMessageEditor.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Message Settings",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 24
+        }
+      },
+      {
+        "comment": "",
+        "key": "Message Text",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 39
+        }
+      },
+      {
+        "comment": "",
+        "key": "Enter message",
+        "location": {
+          "startingColumn": 35,
+          "startingLine": 43
+        }
+      },
+      {
+        "comment": "",
+        "key": "Font",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 52
+        }
+      },
+      {
+        "comment": "",
+        "key": "Additional Fonts",
+        "location": {
+          "startingColumn": 40,
+          "startingLine": 65
+        }
+      },
+      {
+        "comment": "",
+        "key": "Hide More Fonts",
+        "location": {
+          "startingColumn": 54,
+          "startingLine": 77
+        }
+      },
+      {
+        "comment": "",
+        "key": "More Fonts",
+        "location": {
+          "startingColumn": 74,
+          "startingLine": 77
+        }
+      },
+      {
+        "comment": "",
+        "key": "Color",
+        "location": {
+          "startingColumn": 30,
+          "startingLine": 89
+        }
+      },
+      {
+        "comment": "",
+        "key": "Done",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 103
+        }
+      }
+    ]
+  },
+  "version": 1
+}
