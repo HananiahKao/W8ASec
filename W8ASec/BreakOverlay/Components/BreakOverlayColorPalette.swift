@@ -27,6 +27,8 @@ struct BreakOverlayColorPalette: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Color: \(colorName(color))")
+                    .accessibilityHint(isSelected(color) ? "Selected" : "Select this color")
                 }
             }
 
@@ -49,6 +51,16 @@ struct BreakOverlayColorPalette: View {
 
     private func isSelected(_ color: Color) -> Bool {
         selectedColor == color
+    }
+
+    private func colorName(_ color: Color) -> String {
+        if color == .red { return "Red" }
+        if color == .orange { return "Orange" }
+        if color == .yellow { return "Yellow" }
+        if color == .green { return "Green" }
+        if color == .blue { return "Blue" }
+        if color == .purple { return "Purple" }
+        return "Custom"
     }
 }
 

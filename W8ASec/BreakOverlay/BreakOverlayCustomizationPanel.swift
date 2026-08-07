@@ -3,6 +3,7 @@ import SwiftUI
 struct BreakOverlayCustomizationPanel: View {
     @Binding var settings: BreakOverlayCustomizationSettings
     @State private var isExpanded = true
+    let onDone: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
@@ -13,6 +14,8 @@ struct BreakOverlayCustomizationPanel: View {
                         .font(.system(size: 14))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Toggle panel")
+                .accessibilityHint("Minimize or expand customization panel")
 
                 Text("Customize")
                     .font(.system(size: 13, weight: .semibold))
@@ -115,30 +118,31 @@ struct BreakOverlayCustomizationPanel: View {
                 .background(Color(.controlBackgroundColor))
                 .cornerRadius(6)
 
-                // Done Button
-                Button(action: {}) {
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                        Text("Done")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .foregroundColor(.white)
-                    .background(Color.accentColor)
-                    .cornerRadius(6)
-                }
-                .buttonStyle(.plain)
             }
+
+            // Done Button (always visible)
+            Button(action: { onDone() }) {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                    Text("Done")
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .foregroundColor(.white)
+                .background(Color.accentColor)
+                .cornerRadius(6)
+            }
+            .buttonStyle(.plain)
         }
         .padding(12)
         .background(Color(.controlBackgroundColor))
         .cornerRadius(8)
-        .frame(width: 280)
+        .frame(minWidth: 280)
     }
 }
 
 #Preview {
     @State var settings = BreakOverlayCustomizationSettings()
-    return BreakOverlayCustomizationPanel(settings: $settings)
+    return BreakOverlayCustomizationPanel(settings: $settings, onDone: {})
 }
