@@ -34,16 +34,24 @@ final class EventKitCalendarProvider: CalendarProvider {
         let predicate = eventStore.predicateForEvents(withStart: startOfDay, end: endOfDay, calendars: nil)
         let events = eventStore.events(matching: predicate)
 
-        return events.map { event in
-            ScheduleItem(
-                id: event.eventIdentifier,
-                kind: .event,
-                title: event.title,
-                startTime: event.startDate,
-                endTime: event.endDate,
-                calendarIdentifier: event.calendar.calendarIdentifier
-            )
-        }
+        return events.compactMap(Self.scheduleItem(from:))
+    }
+
+    /// Maps an `EKEvent` to a `ScheduleItem`, or `nil` for an all-day event. All-day events
+    /// (including the Birthdays/Holidays calendars that `calendars: nil` pulls in) would otherwise
+    /// become midnight-to-midnight `TimeBlock`s that, with the `.blocking` default, shield the
+    /// whole day — so they're skipped entirely. `isAllDay` is checked before touching the
+    /// implicitly-unwrapped `eventIdentifier`/`calendar`.
+    nonisolated static func scheduleItem(from event: EKEvent) -> ScheduleItem? {
+        guard !event.isAllDay else { return nil }
+        return ScheduleItem(
+            id: event.eventIdentifier,
+            kind: .event,
+            title: event.title,
+            startTime: event.startDate,
+            endTime: event.endDate,
+            calendarIdentifier: event.calendar.calendarIdentifier
+        )
     }
 
     func calendars() async throws -> [ScheduleCalendar] {

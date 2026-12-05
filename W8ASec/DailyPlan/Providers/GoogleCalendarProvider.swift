@@ -41,12 +41,37 @@ final class GoogleCalendarProvider: CalendarProvider {
             .filter { $0.selected == true }
             .map(\.id)
 
-        var items: [ScheduleItem] = []
-        for calendarID in calendarIDs {
-            let events = try await fetchEvents(calendarID: calendarID, from: startOfDay, to: endOfDay, token: token)
-            items += events.compactMap { Self.scheduleItem(from: $0, calendarID: calendarID) }
+        let items = try await Self.collectItems(calendarIDs: calendarIDs) { calendarID in
+            let events = try await self.fetchEvents(calendarID: calendarID, from: startOfDay, to: endOfDay, token: token)
+            return events.compactMap { Self.scheduleItem(from: $0, calendarID: calendarID) }
         }
         return items.sorted { ($0.startTime ?? .distantPast) < ($1.startTime ?? .distantPast) }
+    }
+
+    /// Fetches each calendar independently: one failing calendar (e.g. a shared calendar whose
+    /// access was revoked) is logged and skipped so it can't break sync for all the others. If
+    /// EVERY calendar fails, the first error is rethrown instead of returning an empty success —
+    /// otherwise a total outage/revocation would silently look like an empty day.
+    static func collectItems(
+        calendarIDs: [String],
+        fetch: (String) async throws -> [ScheduleItem]
+    ) async throws -> [ScheduleItem] {
+        var items: [ScheduleItem] = []
+        var firstError: Error?
+        var succeededCount = 0
+        for calendarID in calendarIDs {
+            do {
+                items += try await fetch(calendarID)
+                succeededCount += 1
+            } catch {
+                logger.error("Skipping Google calendar after fetch failure: \(String(describing: error), privacy: .public)")
+                if firstError == nil { firstError = error }
+            }
+        }
+        if succeededCount == 0, let firstError {
+            throw firstError
+        }
+        return items
     }
 
     func calendars() async throws -> [ScheduleCalendar] {
@@ -137,8 +162,12 @@ final class GoogleCalendarProvider: CalendarProvider {
 
     // MARK: - Mapping
 
-    private static func scheduleItem(from event: GoogleEvent, calendarID: String) -> ScheduleItem? {
+    /// `nil` for cancelled events and for all-day events. All-day events carry a `date`-only
+    /// `start` (no `dateTime`) and would otherwise become midnight-to-midnight `TimeBlock`s that,
+    /// with the `.blocking` default, shield the whole day — so they're skipped entirely.
+    nonisolated static func scheduleItem(from event: GoogleEvent, calendarID: String) -> ScheduleItem? {
         guard event.status != "cancelled" else { return nil }
+        guard !isAllDay(event) else { return nil }
         return ScheduleItem(
             id: "\(calendarID)#\(event.id)",
             kind: .event,
@@ -147,6 +176,10 @@ final class GoogleCalendarProvider: CalendarProvider {
             endTime: event.end.flatMap(date(from:)),
             calendarIdentifier: calendarID
         )
+    }
+
+    nonisolated static func isAllDay(_ event: GoogleEvent) -> Bool {
+        event.start?.dateTime == nil && event.start?.date != nil
     }
 
     /// Timed events carry `dateTime` (RFC 3339); all-day events carry only `date` (yyyy-MM-dd),
@@ -194,12 +227,12 @@ nonisolated private struct CalendarListEntry: Decodable {
     let selected: Bool?
 }
 
-nonisolated private struct EventsResponse: Decodable {
+nonisolated struct EventsResponse: Decodable {
     let items: [GoogleEvent]?
     let nextPageToken: String?
 }
 
-nonisolated private struct GoogleEvent: Decodable {
+nonisolated struct GoogleEvent: Decodable {
     let id: String
     let status: String?
     let summary: String?
@@ -207,7 +240,7 @@ nonisolated private struct GoogleEvent: Decodable {
     let end: GoogleEventDate?
 }
 
-nonisolated private struct GoogleEventDate: Decodable {
+nonisolated struct GoogleEventDate: Decodable {
     let date: String?
     let dateTime: String?
 }

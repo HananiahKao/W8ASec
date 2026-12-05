@@ -16,13 +16,19 @@ final class EventKitReminderProvider: ReminderProvider {
         }
     }
 
+    /// Lower bound of the reminder fetch: the start of today, not "now", so reminders due earlier
+    /// today and date-only "due today" reminders (which resolve to local midnight) are included.
+    nonisolated static func fetchWindowStart(now: Date, calendar: Calendar = .current) -> Date {
+        calendar.startOfDay(for: now)
+    }
+
     func fetchReminders(dueBy: Date) async throws -> [ScheduleItem] {
         guard EventKitCalendarProvider.statusAllowsFetch(EKEventStore.authorizationStatus(for: .reminder)) else {
             throw ScheduleProviderError.accessDenied
         }
 
         let predicate = eventStore.predicateForIncompleteReminders(
-            withDueDateStarting: Date(),
+            withDueDateStarting: Self.fetchWindowStart(now: Date()),
             ending: dueBy,
             calendars: nil
         )

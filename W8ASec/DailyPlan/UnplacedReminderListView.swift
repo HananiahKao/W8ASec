@@ -7,7 +7,12 @@ struct UnplacedReminderListView: View {
     let reminderProvider: ReminderProvider
 
     @State private var reminders: [ScheduleItem] = []
+    /// Set when Reminders access isn't granted. Access is only requested from an explicit button
+    /// tap — never automatically on appear — because this view may be hosted in the
+    /// shielding-level overlay, where an auto-triggered permission alert can render behind the
+    /// shield (same rule as `CalendarProviderSettingsView`).
     @State private var accessDenied = false
+    @State private var isRequestingAccess = false
     @State private var loadError: String?
 
     private var placedIdentifiers: Set<String> {
@@ -22,6 +27,11 @@ struct UnplacedReminderListView: View {
         VStack {
             if accessDenied {
                 ContentUnavailableMessage(title: "Reminders access needed")
+                Button("Grant Reminders Access") {
+                    Task { await requestRemindersAccess() }
+                }
+                .disabled(isRequestingAccess)
+                .padding(.bottom)
             } else if let loadError {
                 ContentUnavailableMessage(title: loadError)
             } else if unplacedReminders.isEmpty {
@@ -34,29 +44,34 @@ struct UnplacedReminderListView: View {
             }
         }
         .task {
-            await loadReminders(allowRetry: true)
+            await loadReminders()
         }
     }
 
-    private func loadReminders(allowRetry: Bool) async {
+    /// Never prompts: `fetchReminders` checks the current authorization status first and throws
+    /// `.accessDenied` without prompting if it isn't granted.
+    private func loadReminders() async {
         let dueBy = Calendar.current.dateInterval(of: .weekOfYear, for: Date())!.end
         do {
             reminders = try await reminderProvider.fetchReminders(dueBy: dueBy)
             accessDenied = false
             loadError = nil
         } catch ScheduleProviderError.accessDenied {
-            guard allowRetry else {
-                accessDenied = true
-                return
-            }
-            let granted = await reminderProvider.requestAccess()
-            if granted {
-                await loadReminders(allowRetry: false)
-            } else {
-                accessDenied = true
-            }
+            accessDenied = true
         } catch {
+            accessDenied = false
             loadError = "Couldn't load reminders"
+        }
+    }
+
+    /// Explicit, user-initiated only.
+    private func requestRemindersAccess() async {
+        isRequestingAccess = true
+        defer { isRequestingAccess = false }
+        if await reminderProvider.requestAccess() {
+            await loadReminders()
+        } else {
+            accessDenied = true
         }
     }
 }
