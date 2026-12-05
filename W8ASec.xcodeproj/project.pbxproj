@@ -29,9 +29,22 @@
 		CBEDC2942FFB4C95000A42CA /* W8ASecUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = W8ASecUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		CBEDC2B02FFB4C95000A42CA /* Exceptions for "W8ASec" folder in "W8ASec" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CBEDC27C2FFB4C93000A42CA /* W8ASec */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		CBEDC27F2FFB4C93000A42CA /* W8ASec */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CBEDC2B02FFB4C95000A42CA /* Exceptions for "W8ASec" folder in "W8ASec" target */,
+			);
 			path = W8ASec;
 			sourceTree = "<group>";
 		};
@@ -405,6 +418,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = W8ASec/Info.plist;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "W8ASec needs calendar access to build today's daily plan schedule.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "W8ASec needs calendar access to build today's daily plan schedule.";
@@ -443,6 +457,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = W8ASec/Info.plist;
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSCalendarsUsageDescription = "W8ASec needs calendar access to build today's daily plan schedule.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "W8ASec needs calendar access to build today's daily plan schedule.";
