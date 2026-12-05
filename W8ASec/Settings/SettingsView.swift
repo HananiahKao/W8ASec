@@ -46,6 +46,12 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Daily Plan") {
+                    NavigationLink(destination: CalendarProviderSettingsView()) {
+                        Label("Calendar & Defaults", systemImage: "calendar")
+                    }
+                }
+
                 Section("Startup") {
                     Text("Launch at login works after App Store distribution")
                         .font(.caption)
