@@ -50,6 +50,12 @@ struct TimeGridView: View {
 
             ScrollView {
                 ZStack(alignment: .topLeading) {
+                    // The drop target lives on this background layer only, not on the ZStack
+                    // that also contains the block buttons below — a dropDestination attached to
+                    // a container that also holds interactive children can capture click/drag
+                    // gesture recognition for everything inside it on macOS, which is why both
+                    // tapping a block to edit it and dragging a reminder onto the grid stopped
+                    // working. Scoping it to this background-only view fixes both.
                     VStack(spacing: 0) {
                         ForEach(Self.hours, id: \.self) { hour in
                             HStack {
@@ -62,24 +68,26 @@ struct TimeGridView: View {
                             .frame(height: Self.hourHeight, alignment: .top)
                         }
                     }
+                    .frame(height: contentHeight)
+                    .contentShape(Rectangle())
+                    .dropDestination(for: ScheduleItemTransfer.self) { items, location in
+                        guard let transfer = items.first, let item = transfer.scheduleItem else { return false }
+                        let fraction = max(0, min(1, location.y / contentHeight))
+                        let block = TimeBlockFactory.makeBlock(
+                            from: item,
+                            droppedAtYFraction: fraction,
+                            dayStart: dayStart,
+                            defaultModeStore: defaultModeStore
+                        )
+                        planManager.addBlock(block)
+                        return true
+                    }
 
                     ForEach(planManager.plan.blocks) { block in
                         blockRectangle(for: block)
                     }
                 }
                 .frame(height: contentHeight)
-                .dropDestination(for: ScheduleItemTransfer.self) { items, location in
-                    guard let transfer = items.first, let item = transfer.scheduleItem else { return false }
-                    let fraction = max(0, min(1, location.y / contentHeight))
-                    let block = TimeBlockFactory.makeBlock(
-                        from: item,
-                        droppedAtYFraction: fraction,
-                        dayStart: dayStart,
-                        defaultModeStore: defaultModeStore
-                    )
-                    planManager.addBlock(block)
-                    return true
-                }
             }
         }
         .sheet(item: $editingBlock) { block in

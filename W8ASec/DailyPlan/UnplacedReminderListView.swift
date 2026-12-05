@@ -37,9 +37,22 @@ struct UnplacedReminderListView: View {
             } else if unplacedReminders.isEmpty {
                 ContentUnavailableMessage(title: "No unplaced reminders")
             } else {
-                List(unplacedReminders) { item in
-                    Text(item.title)
-                        .draggable(ScheduleItemTransfer(item))
+                // Plain scrollable rows, not `List`: macOS SwiftUI's `List` has had reliability
+                // issues recognizing a row's `.draggable()` payload as an actual drag session —
+                // a row looked draggable but drops never registered. A non-List container doesn't
+                // have that selection/row machinery in the way.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(unplacedReminders) { item in
+                            Text(item.title)
+                                .padding(.vertical, 6)
+                                .padding(.horizontal, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                                .draggable(ScheduleItemTransfer(item))
+                            Divider()
+                        }
+                    }
                 }
             }
         }
