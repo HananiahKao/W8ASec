@@ -53,4 +53,34 @@ struct DailyPlanManagerTests {
         #expect(manager.plan.committed == false)
         #expect(Calendar.current.isDate(manager.plan.date, inSameDayAs: tomorrow))
     }
+
+    @Test func syncCalendarEventsAddsNewBlockForUnseenEvent() {
+        let (manager, _) = makeManager()
+        let store = CalendarDefaultModeStore(userDefaults: UserDefaults(suiteName: "test.\(UUID().uuidString)")!)
+        let item = ScheduleItem(id: "evt-1", kind: .event, title: "Standup", startTime: Date(), endTime: Date().addingTimeInterval(1800), calendarIdentifier: "cal-1")
+        manager.syncCalendarEvents([item], defaultModeStore: store)
+        #expect(manager.plan.blocks.count == 1)
+        #expect(manager.plan.blocks.first?.sourceItemIdentifier == "evt-1")
+    }
+
+    @Test func syncCalendarEventsDoesNotDuplicateOnReSync() {
+        let (manager, _) = makeManager()
+        let store = CalendarDefaultModeStore(userDefaults: UserDefaults(suiteName: "test.\(UUID().uuidString)")!)
+        let item = ScheduleItem(id: "evt-1", kind: .event, title: "Standup", startTime: Date(), endTime: Date().addingTimeInterval(1800), calendarIdentifier: "cal-1")
+        manager.syncCalendarEvents([item], defaultModeStore: store)
+        manager.syncCalendarEvents([item], defaultModeStore: store)
+        #expect(manager.plan.blocks.count == 1)
+    }
+
+    @Test func syncCalendarEventsPreservesUserOverriddenMode() {
+        let (manager, _) = makeManager()
+        let store = CalendarDefaultModeStore(userDefaults: UserDefaults(suiteName: "test.\(UUID().uuidString)")!)
+        let item = ScheduleItem(id: "evt-1", kind: .event, title: "Standup", startTime: Date(), endTime: Date().addingTimeInterval(1800), calendarIdentifier: "cal-1")
+        manager.syncCalendarEvents([item], defaultModeStore: store)
+        var overridden = manager.plan.blocks[0]
+        overridden.mode = .allowed
+        manager.updateBlock(overridden)
+        manager.syncCalendarEvents([item], defaultModeStore: store)
+        #expect(manager.plan.blocks.first(where: { $0.sourceItemIdentifier == "evt-1" })?.mode == .allowed)
+    }
 }

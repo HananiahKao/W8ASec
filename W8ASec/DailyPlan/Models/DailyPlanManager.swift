@@ -60,3 +60,37 @@ final class DailyPlanManager: ObservableObject {
         }
     }
 }
+
+extension DailyPlanManager {
+    /// Merges fetched calendar events into the plan: existing blocks matched by
+    /// `sourceItemIdentifier` have their `title`/`startTime`/`endTime` refreshed but keep
+    /// whatever `mode` the user already set (preserves overrides across re-syncs). Unseen
+    /// items become new blocks using the calendar's default mode. Blocks for items no longer
+    /// present in `items` are deliberately left alone, so a transient fetch failure (or a
+    /// filtered-out calendar) doesn't wipe plan data.
+    func syncCalendarEvents(_ items: [ScheduleItem], defaultModeStore: CalendarDefaultModeStore) {
+        for item in items {
+            guard let startTime = item.startTime else { continue }
+            let endTime = item.endTime ?? startTime.addingTimeInterval(3600)
+
+            if let index = plan.blocks.firstIndex(where: { $0.sourceItemIdentifier == item.id }) {
+                plan.blocks[index].title = item.title
+                plan.blocks[index].startTime = startTime
+                plan.blocks[index].endTime = endTime
+            } else {
+                let block = TimeBlock(
+                    id: UUID(),
+                    title: item.title,
+                    startTime: startTime,
+                    endTime: endTime,
+                    mode: defaultModeStore.defaultMode(for: item.calendarIdentifier),
+                    sourceItemIdentifier: item.id,
+                    sourceKind: .event,
+                    sourceCalendarIdentifier: item.calendarIdentifier
+                )
+                plan.blocks.append(block)
+            }
+        }
+        persist()
+    }
+}
