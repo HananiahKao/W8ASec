@@ -54,6 +54,16 @@ final class DailyPlanOverlayWindowController: NSObject {
     }
 
     private func presentWindow(for status: DailyPlanScheduler.Status) {
+        // TODO: `FullScreenOverlayWindowController.show(window:)` (Task 8) calls `NSCursor.hide()`
+        // unconditionally and only unhides it in `dismiss()`'s fade completion. That's correct for
+        // the break overlay (no mouse interaction), but `.gap` (two buttons + an add-block sheet)
+        // and `.unplannedDay` (the real `DailyPlannerView`, which needs visible-cursor drag-and-drop)
+        // are interactive — a sighted user currently can't see their cursor while clicking/dragging
+        // in this content. A real fix needs `NSCursor.hide()`/`unhide()` carefully balanced across
+        // the `.blocking` ↔ `.gap`/`.unplannedDay` transition lifecycle (not just "unhide for these
+        // two cases," since calls must stay balanced so a later break-overlay show isn't left with
+        // a stray hide/unhide). Deliberately not fixed here — flagging so it isn't missed before
+        // Task 13 wires the real trigger.
         guard let screen = NSScreen.main else { return }
 
         let hosting = NSHostingView(rootView: makeContentView(for: status))
