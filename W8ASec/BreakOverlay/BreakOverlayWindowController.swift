@@ -2,12 +2,11 @@ import AppKit
 import SwiftUI
 
 final class BreakOverlayWindowController: NSObject {
-    private var window: BreakOverlayWindow?
-    private var screenChangeObserver: NSObjectProtocol?
+    private let overlay = FullScreenOverlayWindowController()
     private var keyboardHandler: KeyboardHandler?
 
     func show() {
-        guard window == nil, let screen = NSScreen.main else { return }
+        guard !overlay.isShowing, let screen = NSScreen.main else { return }
 
         keyboardHandler = KeyboardHandler()
 
@@ -25,72 +24,24 @@ final class BreakOverlayWindowController: NSObject {
             defer: false,
             screen: screen
         )
-        win.isOpaque = true
-        win.backgroundColor = .black
-        win.hasShadow = false
-        win.isMovable = false
-        win.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) - 1)
-        win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        win.acceptsMouseMovedEvents = true
-        win.alphaValue = 1.0
 
         hosting.frame = screen.frame
         win.contentView = hosting
         win.keyboardDelegate = keyboardHandler
 
-        win.isReleasedWhenClosed = false
-
-        NSApp.presentationOptions = [.hideMenuBar, .hideDock]
-        NSCursor.hide()
-
-        NSApp.activate(ignoringOtherApps: true)
-        win.makeKeyAndOrderFront(nil)
-        win.makeFirstResponder(hosting)
-
-        screenChangeObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.handleScreenChange()
-        }
-
-        self.window = win
+        overlay.show(window: win)
     }
 
     func dismiss() {
-        guard let win = window else { return }
-
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.3
-            win.animator().alphaValue = 0.0
-        }, completionHandler: { [weak self] in
-            self?.finalizeExit()
+        overlay.dismiss(completion: { [weak self] in
+            self?.keyboardHandler = nil
         })
     }
 
     func forceDismiss() {
-        guard window != nil else { return }
-        finalizeExit()
-    }
-
-    private func finalizeExit() {
-        window?.orderOut(nil)
-        window = nil
+        guard overlay.isShowing else { return }
+        overlay.forceDismiss()
         keyboardHandler = nil
-
-        if let observer = screenChangeObserver {
-            NotificationCenter.default.removeObserver(observer)
-            screenChangeObserver = nil
-        }
-
-        NSCursor.unhide()
-        NSApp.presentationOptions = []
-    }
-
-    private func handleScreenChange() {
-        guard let win = window, let screen = NSScreen.main else { return }
-        win.setFrame(screen.frame, display: true, animate: false)
     }
 }
 
