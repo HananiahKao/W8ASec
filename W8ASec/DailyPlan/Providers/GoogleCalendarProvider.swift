@@ -38,7 +38,7 @@ final class GoogleCalendarProvider: CalendarProvider {
             ?? startOfDay.addingTimeInterval(86_400)
 
         let calendarIDs = try await fetchCalendarList(token: token)
-            .filter { $0.selected ?? true }
+            .filter { $0.selected == true }
             .map(\.id)
 
         var items: [ScheduleItem] = []
