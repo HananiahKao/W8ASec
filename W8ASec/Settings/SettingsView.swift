@@ -47,7 +47,10 @@ struct SettingsView: View {
                 }
 
                 Section("Daily Plan") {
-                    NavigationLink(destination: CalendarProviderSettingsView()) {
+                    NavigationLink(destination: CalendarProviderSettingsView(
+                        calendarProviderFactory: AppDelegate.shared?.calendarProviderFactory,
+                        googleOAuthClient: AppDelegate.shared?.googleOAuthClient
+                    )) {
                         Label("Calendar & Defaults", systemImage: "calendar")
                     }
                 }

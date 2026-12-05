@@ -64,6 +64,14 @@ struct MenuBarContentView: View {
             Divider()
 
             Button(action: {
+                AppDelegate.shared?.dailyPlanWindowController?.show()
+            }) {
+                Label("Edit Today's Plan", systemImage: "calendar")
+                    .foregroundColor(.primary)
+            }
+            .buttonStyle(.borderless)
+
+            Button(action: {
                 AppDelegate.shared?.settingsWindowController?.show()
             }) {
                 Label("Settings", systemImage: "gear")

@@ -23,6 +23,7 @@ final class DailyPlanScheduler: ObservableObject {
 
     func start() {
         stop()
+        hasEvaluatedOnce = false
         evaluateNow()
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             self?.evaluateNow()
