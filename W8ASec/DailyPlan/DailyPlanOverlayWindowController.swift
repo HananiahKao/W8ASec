@@ -53,17 +53,14 @@ final class DailyPlanOverlayWindowController: NSObject {
         overlay.dismiss(completion: nil)
     }
 
+    /// Immediate, unanimated teardown (sleep/wake), cancelling any queued transition. Any fade
+    /// already in flight finds its window gone and no-ops.
+    func forceDismiss() {
+        pendingStatus = nil
+        overlay.forceDismiss()
+    }
+
     private func presentWindow(for status: DailyPlanScheduler.Status) {
-        // TODO: `FullScreenOverlayWindowController.show(window:)` (Task 8) calls `NSCursor.hide()`
-        // unconditionally and only unhides it in `dismiss()`'s fade completion. That's correct for
-        // the break overlay (no mouse interaction), but `.gap` (two buttons + an add-block sheet)
-        // and `.unplannedDay` (the real `DailyPlannerView`, which needs visible-cursor drag-and-drop)
-        // are interactive — a sighted user currently can't see their cursor while clicking/dragging
-        // in this content. A real fix needs `NSCursor.hide()`/`unhide()` carefully balanced across
-        // the `.blocking` ↔ `.gap`/`.unplannedDay` transition lifecycle (not just "unhide for these
-        // two cases," since calls must stay balanced so a later break-overlay show isn't left with
-        // a stray hide/unhide). Deliberately not fixed here — flagging so it isn't missed before
-        // Task 13 wires the real trigger.
         guard let screen = NSScreen.main else { return }
 
         let hosting = NSHostingView(rootView: makeContentView(for: status))
@@ -79,7 +76,18 @@ final class DailyPlanOverlayWindowController: NSObject {
         )
         win.contentView = hosting
 
-        overlay.show(window: win)
+        overlay.show(window: win, hidesCursor: Self.hidesCursor(for: status))
+    }
+
+    /// `.blocking` is a passive shield (no mouse interaction), so the cursor is hidden as for the
+    /// break overlay. `.gap` (buttons + add-block sheet) and `.unplannedDay` (drag-and-drop planner)
+    /// are interactive and need a visible cursor. The shared controller tracks per-window whether it
+    /// hid the cursor, so hide/unhide stay balanced across any status transition.
+    private static func hidesCursor(for status: DailyPlanScheduler.Status) -> Bool {
+        switch status {
+        case .blocking: return true
+        case .gap, .unplannedDay, .freeTime: return false
+        }
     }
 
     @ViewBuilder

@@ -4,15 +4,19 @@ import AppKit
 ///
 /// The caller constructs its own `NSWindow` subclass (sized to the target screen) and
 /// assigns its content view; this controller applies the overlay window configuration,
-/// presents it (hiding menu bar, Dock and cursor), keeps it sized to the main screen,
-/// and handles fade-out / immediate teardown.
+/// presents it (hiding menu bar and Dock, and the cursor unless `hidesCursor` is false — interactive
+/// content needs it visible), keeps it sized to the main screen, and handles fade-out / immediate
+/// teardown.
 final class FullScreenOverlayWindowController: NSObject {
     private var window: NSWindow?
     private var screenChangeObserver: NSObjectProtocol?
+    /// Whether THIS instance called `NSCursor.hide()` for the current window, so `finalizeExit()`
+    /// unhides exactly once per hide and stays balanced independently of other instances.
+    private var didHideCursor = false
 
     var isShowing: Bool { window != nil }
 
-    func show(window win: NSWindow) {
+    func show(window win: NSWindow, hidesCursor: Bool = true) {
         guard window == nil else { return }
 
         win.isOpaque = true
@@ -27,7 +31,10 @@ final class FullScreenOverlayWindowController: NSObject {
         win.isReleasedWhenClosed = false
 
         NSApp.presentationOptions = [.hideMenuBar, .hideDock]
-        NSCursor.hide()
+        if hidesCursor {
+            NSCursor.hide()
+            didHideCursor = true
+        }
 
         NSApp.activate(ignoringOtherApps: true)
         win.makeKeyAndOrderFront(nil)
@@ -46,12 +53,18 @@ final class FullScreenOverlayWindowController: NSObject {
 
     func dismiss(completion: (() -> Void)?) {
         guard let win = window else { return }
+        let windowBeingDismissed = win
 
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.3
             win.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             guard let self else { return }
+            // A newer dismiss, a `forceDismiss()`, or a new `show(window:)` may have already torn
+            // this window down (and possibly presented a different one) during the fade. Only the
+            // completion belonging to the still-current window may finalize, so an overlapping
+            // dismiss can't order out a window it wasn't started for.
+            guard self.window === windowBeingDismissed else { return }
             self.finalizeExit()
             completion?()
         })
@@ -71,7 +84,10 @@ final class FullScreenOverlayWindowController: NSObject {
             screenChangeObserver = nil
         }
 
-        NSCursor.unhide()
+        if didHideCursor {
+            NSCursor.unhide()
+            didHideCursor = false
+        }
         NSApp.presentationOptions = []
     }
 

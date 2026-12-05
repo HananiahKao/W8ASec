@@ -21,6 +21,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
     private var planChangeSubscription: AnyCancellable?
+    /// True while `breakScheduler` is stopped because a daily-plan overlay is showing, so it's only
+    /// resumed when WE paused it (not reset on an initial `.freeTime`, nor restarted while asleep).
+    private var isBreakSchedulerPausedForDailyPlan = false
+    private var isAsleep = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared = self
@@ -56,10 +60,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             calendarProviderFactory: providerFactory
         )
 
-        let scheduler = DailyPlanScheduler(planManager: planManager) { [weak overlayController] status in
+        let scheduler = DailyPlanScheduler(planManager: planManager) { [weak self, weak overlayController] status in
             if status == .freeTime {
                 overlayController?.dismiss()
+                self?.resumeBreakSchedulerAfterDailyPlan()
             } else {
+                self?.pauseBreakSchedulerForDailyPlan()
                 overlayController?.show(for: status)
             }
         }
@@ -89,6 +95,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         scheduler.start()
     }
 
+    /// The break overlay and the daily-plan overlay both drive global AppKit state (presentation
+    /// options, key window, cursor) without knowing about each other, so no break may fire while a
+    /// daily-plan overlay is up.
+    private func pauseBreakSchedulerForDailyPlan() {
+        guard !isBreakSchedulerPausedForDailyPlan else { return }
+        isBreakSchedulerPausedForDailyPlan = true
+        breakScheduler?.stop()
+    }
+
+    private func resumeBreakSchedulerAfterDailyPlan() {
+        guard isBreakSchedulerPausedForDailyPlan else { return }
+        isBreakSchedulerPausedForDailyPlan = false
+        // While asleep the break scheduler is stopped for sleep; wake restarts it.
+        guard !isAsleep else { return }
+        breakScheduler?.start()
+    }
+
     private func setupSleepWakeHandlers() {
         let workspace = NSWorkspace.shared
 
@@ -114,15 +137,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleMacWillSleep() {
+        isAsleep = true
         breakScheduler?.stop()
         dailyPlanScheduler?.stop()
-        dailyPlanOverlayWindowController?.dismiss()
+        dailyPlanOverlayWindowController?.forceDismiss()
     }
 
     private func handleMacDidWake() {
+        isAsleep = false
         breakOverlayWindowController?.forceDismiss()
+        dailyPlanOverlayWindowController?.forceDismiss()
+        // Clear the pause flag: `dailyPlanScheduler.start()` below re-evaluates from scratch and
+        // synchronously re-pauses the break scheduler if an overlay status is current.
+        isBreakSchedulerPausedForDailyPlan = false
         breakScheduler?.start()
-        dailyPlanOverlayWindowController?.dismiss()
         dailyPlanScheduler?.start()
     }
 
