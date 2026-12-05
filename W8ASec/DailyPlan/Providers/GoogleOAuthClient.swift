@@ -48,6 +48,18 @@ final class GoogleOAuthClient: NSObject {
         tokenStore.load() != nil
     }
 
+    /// Whether a real OAuth client ID was supplied (the `GOOGLE_OAUTH_CLIENT_ID` build setting).
+    /// Without one the connect flow can't work, so the UI shouldn't offer Google Calendar.
+    var isConfigured: Bool {
+        Self.isUsableClientID(clientID)
+    }
+
+    /// Empty/whitespace, or an unexpanded `$(...)` build-setting reference, counts as unset.
+    nonisolated static func isUsableClientID(_ clientID: String) -> Bool {
+        let trimmed = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && !trimmed.hasPrefix("$(")
+    }
+
     nonisolated static func isExpired(_ token: GoogleOAuthToken, now: Date) -> Bool {
         now >= token.expiresAt
     }
@@ -77,7 +89,7 @@ final class GoogleOAuthClient: NSObject {
             throw ScheduleProviderError.networkFailure
         }
 
-        let (statusCode, response) = try await postToTokenEndpoint([
+        let (statusCode, response, _) = try await postToTokenEndpoint([
             "code": code,
             "client_id": clientID,
             "redirect_uri": redirectURI,
@@ -104,11 +116,12 @@ final class GoogleOAuthClient: NSObject {
 
     /// Returns a usable access token, refreshing it first if expired.
     ///
-    /// - Throws `.accessDenied` if not connected, or if Google rejects the refresh token
-    ///   (revoked/expired). In the rejected case the stored token is cleared so the UI can
-    ///   prompt to reconnect.
-    /// - Throws `.networkFailure` for transport errors or server-side (5xx) failures during
-    ///   refresh; the stored token is kept so a transient outage does not disconnect the user.
+    /// - Throws `.accessDenied` if not connected, or if Google definitively rejects the refresh
+    ///   token (HTTP 400 `invalid_grant` or 401 `invalid_client`). In that case the stored token
+    ///   is cleared so the UI can prompt to reconnect.
+    /// - Throws `.networkFailure` for transport errors, server-side (5xx) failures, and any other
+    ///   non-2xx refresh response (e.g. 429 rate-limited, 408 timeout, other 4xx error codes); the
+    ///   stored token is kept so a transient failure does not disconnect the user.
     func validAccessToken() async throws -> String {
         guard let token = tokenStore.load() else {
             throw ScheduleProviderError.accessDenied
@@ -131,14 +144,14 @@ final class GoogleOAuthClient: NSObject {
     }
 
     private func refresh(_ token: GoogleOAuthToken) async throws -> GoogleOAuthToken {
-        let (statusCode, response) = try await postToTokenEndpoint([
+        let (statusCode, response, body) = try await postToTokenEndpoint([
             "client_id": clientID,
             "refresh_token": token.refreshToken,
             "grant_type": "refresh_token",
         ])
 
-        if (400..<500).contains(statusCode) {
-            // e.g. `invalid_grant`: the refresh token was revoked or expired. Reconnect needed.
+        if Self.isRevocation(statusCode: statusCode, body: body) {
+            // The refresh token was revoked/expired, or the client is invalid. Reconnect needed.
             Self.logger.error("Google OAuth refresh rejected (HTTP \(statusCode)); clearing stored token")
             tokenStore.clear()
             throw ScheduleProviderError.accessDenied
@@ -156,6 +169,22 @@ final class GoogleOAuthClient: NSObject {
         )
         tokenStore.save(refreshed)
         return refreshed
+    }
+
+    /// Whether a failed token-endpoint response definitively means the stored credentials are
+    /// dead. Google's error body is `{"error": "<code>", "error_description": "..."}`; only
+    /// `400 invalid_grant` (refresh token revoked/expired) and `401 invalid_client` qualify.
+    /// Anything else (429, 408, other 4xx codes, unparseable bodies) is treated as transient.
+    nonisolated static func isRevocation(statusCode: Int, body: Data) -> Bool {
+        guard let error = try? JSONDecoder().decode(TokenErrorResponse.self, from: body).error else {
+            return false
+        }
+        switch (statusCode, error) {
+        case (400, "invalid_grant"), (401, "invalid_client"):
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: - Helpers
@@ -215,7 +244,9 @@ final class GoogleOAuthClient: NSObject {
         }
     }
 
-    private func postToTokenEndpoint(_ parameters: [String: String]) async throws -> (Int, TokenResponse?) {
+    /// Returns the HTTP status, the decoded success body (2xx only), and the raw body (used to
+    /// classify error responses).
+    private func postToTokenEndpoint(_ parameters: [String: String]) async throws -> (Int, TokenResponse?, Data) {
         var request = URLRequest(url: Self.tokenEndpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -235,7 +266,7 @@ final class GoogleOAuthClient: NSObject {
         let decoded = (200..<300).contains(http.statusCode)
             ? try? JSONDecoder().decode(TokenResponse.self, from: data)
             : nil
-        return (http.statusCode, decoded)
+        return (http.statusCode, decoded, data)
     }
 
     nonisolated private static func expiryDate(expiresIn: Int) -> Date {
@@ -257,8 +288,9 @@ final class GoogleOAuthClient: NSObject {
 
     nonisolated private static func makeRandomURLSafeString(byteCount: Int) -> String {
         var bytes = [UInt8](repeating: 0, count: byteCount)
-        if SecRandomCopyBytes(kSecRandomDefault, byteCount, &bytes) != errSecSuccess {
-            bytes = (0..<byteCount).map { _ in UInt8.random(in: .min ... .max) }
+        // Apple's CSPRNG failing is itself exceptional; never mask it with a weaker source.
+        guard SecRandomCopyBytes(kSecRandomDefault, byteCount, &bytes) == errSecSuccess else {
+            preconditionFailure("SecRandomCopyBytes failed")
         }
         return base64URLEncode(Data(bytes))
     }
@@ -291,6 +323,10 @@ extension GoogleOAuthClient: ASWebAuthenticationPresentationContextProviding {
         fallbackAnchorWindow = window
         return window
     }
+}
+
+nonisolated private struct TokenErrorResponse: Decodable {
+    let error: String
 }
 
 nonisolated private struct TokenResponse: Decodable {

@@ -35,15 +35,30 @@ struct CalendarProviderSettingsView: View {
         _isGoogleConnected = State(initialValue: client.isConnected)
     }
 
+    private var isGoogleConfigured: Bool {
+        googleOAuthClient.isConfigured
+    }
+
     var body: some View {
         Form {
             Section("Calendar Source") {
                 Picker("Calendar Source", selection: $activeProviderID) {
                     Text("Apple Calendar").tag("apple")
-                    Text("Google Calendar").tag("google")
+                    // Without a configured OAuth client ID the Google connect flow can't work, so
+                    // don't offer it — unless it's already the persisted choice, in which case
+                    // the tag must stay so the picker's selection remains valid.
+                    if isGoogleConfigured || activeProviderID == "google" {
+                        Text("Google Calendar").tag("google")
+                    }
                 }
 
-                if activeProviderID == "google" && !isGoogleConnected {
+                if !isGoogleConfigured {
+                    Text("Google Calendar is unavailable: configure GOOGLE_OAUTH_CLIENT_ID to enable it.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                if isGoogleConfigured && activeProviderID == "google" && !isGoogleConnected {
                     VStack(alignment: .leading, spacing: 8) {
                         Button(action: connectGoogle) {
                             if isConnecting {
