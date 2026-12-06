@@ -5,10 +5,11 @@ import SwiftUI
 /// unplaced reminders, draggable onto Pane A. Used by both the forced overlay (Task 11) and the
 /// non-forced edit window (Task 12/13), so it owns no window chrome of its own.
 struct DailyPlannerView: View {
-    @ObservedObject var planManager: DailyPlanManager
+    @ObservedObject var draft: DailyPlanDraft
     let calendarProviderFactory: CalendarProviderFactory
     var reminderProvider: ReminderProvider = EventKitReminderProvider()
     var defaultModeStore: CalendarDefaultModeStore = CalendarDefaultModeStore()
+    let onCommit: () -> Void
 
     @State private var calendarErrorMessage: String?
     /// Set when the active provider reports no access/connection. Access is then only requested
@@ -39,16 +40,16 @@ struct DailyPlannerView: View {
             }
 
             HSplitView {
-                TimeGridView(planManager: planManager, defaultModeStore: defaultModeStore)
+                TimeGridView(draft: draft, defaultModeStore: defaultModeStore)
                     .frame(minWidth: 320)
-                UnplacedReminderListView(planManager: planManager, reminderProvider: reminderProvider, defaultModeStore: defaultModeStore)
+                UnplacedReminderListView(draft: draft, reminderProvider: reminderProvider, defaultModeStore: defaultModeStore)
                     .frame(minWidth: 220)
             }
 
             HStack {
                 Spacer()
                 Button("Commit Plan") {
-                    planManager.commit()
+                    onCommit()
                 }
                 .keyboardShortcut(.return, modifiers: .command)
                 .help("Commit Plan (⌘↩)")
@@ -66,7 +67,7 @@ struct DailyPlannerView: View {
         let calendarProvider = calendarProviderFactory.active()
         do {
             let events = try await calendarProvider.fetchTodayEvents()
-            planManager.syncCalendarEvents(events, defaultModeStore: defaultModeStore)
+            draft.syncCalendarEvents(events, defaultModeStore: defaultModeStore)
             calendarErrorMessage = nil
             needsCalendarAccess = false
         } catch ScheduleProviderError.accessDenied {

@@ -94,7 +94,15 @@ final class DailyPlanOverlayWindowController: NSObject {
     private func makeContentView(for status: DailyPlanScheduler.Status) -> some View {
         switch status {
         case .unplannedDay:
-            DailyPlannerView(planManager: planManager, calendarProviderFactory: calendarProviderFactory)
+            let draft = DailyPlanDraft(seedFrom: planManager)
+            DailyPlannerView(
+                draft: draft,
+                calendarProviderFactory: calendarProviderFactory,
+                onCommit: { [weak self] in
+                    guard let self else { return }
+                    draft.commit(into: self.planManager)
+                }
+            )
         case .gap:
             GapFillerOverlayView(
                 freeTimeEnds: freeTimeEnd(from: Date()),

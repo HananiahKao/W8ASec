@@ -2,13 +2,15 @@ import SwiftUI
 
 /// Pane A of the daily planner: a 24-hour grid for today. Calendar-event blocks and any
 /// previously placed manual blocks render as rectangles positioned via `TimeGridMath.yFraction`
-/// (they get there because `DailyPlannerView` already synced them into `planManager` — this view
+/// (they get there because `DailyPlannerView` already synced them into `draft` — this view
 /// doesn't fetch events itself). Dropping a reminder from Pane B onto an hour row creates a new
 /// block via `TimeBlockFactory`. Tapping any block opens an edit sheet; a `+` button adds a
 /// manual Free Time block through the same sheet.
 struct TimeGridView: View {
-    @ObservedObject var planManager: DailyPlanManager
+    @ObservedObject var draft: DailyPlanDraft
     let defaultModeStore: CalendarDefaultModeStore
+
+    @Environment(\.undoManager) private var undoManager
 
     private static let hourHeight: CGFloat = 56
     private static let hours = Array(0..<24)
@@ -16,7 +18,7 @@ struct TimeGridView: View {
     @State private var editingBlock: TimeBlock?
 
     private var dayStart: Date {
-        planManager.plan.date
+        draft.plan.date
     }
 
     private var contentHeight: CGFloat {
@@ -84,11 +86,11 @@ struct TimeGridView: View {
                             dayStart: dayStart,
                             defaultModeStore: defaultModeStore
                         )
-                        planManager.addBlock(block)
+                        draft.addBlock(block, undoManager: undoManager)
                         return true
                     }
 
-                    ForEach(planManager.plan.blocks) { block in
+                    ForEach(draft.plan.blocks) { block in
                         blockRectangle(for: block)
                     }
                 }
@@ -98,17 +100,17 @@ struct TimeGridView: View {
         .sheet(item: $editingBlock) { block in
             TimeBlockEditSheet(
                 block: block,
-                isNew: !planManager.plan.blocks.contains(where: { $0.id == block.id }),
+                isNew: !draft.plan.blocks.contains(where: { $0.id == block.id }),
                 onSave: { saved in
-                    if planManager.plan.blocks.contains(where: { $0.id == saved.id }) {
-                        planManager.updateBlock(saved)
+                    if draft.plan.blocks.contains(where: { $0.id == saved.id }) {
+                        draft.updateBlock(saved, undoManager: undoManager)
                     } else {
-                        planManager.addBlock(saved)
+                        draft.addBlock(saved, undoManager: undoManager)
                     }
                     editingBlock = nil
                 },
                 onDelete: {
-                    planManager.removeBlock(id: block.id)
+                    draft.removeBlock(id: block.id, undoManager: undoManager)
                     editingBlock = nil
                 }
             )

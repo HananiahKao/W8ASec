@@ -17,7 +17,12 @@ final class DailyPlanWindowController: NSObject {
 
     func show() {
         if window == nil {
-            let plannerView = DailyPlannerView(planManager: planManager, calendarProviderFactory: calendarProviderFactory)
+            let draft = DailyPlanDraft(seedFrom: planManager)
+            let plannerView = DailyPlannerView(
+                draft: draft,
+                calendarProviderFactory: calendarProviderFactory,
+                onCommit: { draft.commit(into: self.planManager) }
+            )
             let hostingController = NSHostingController(rootView: plannerView)
 
             let window = NSWindow(contentViewController: hostingController)
