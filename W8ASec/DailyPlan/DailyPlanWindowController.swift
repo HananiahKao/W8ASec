@@ -7,21 +7,33 @@ import SwiftUI
 /// `SettingsWindowController`.
 final class DailyPlanWindowController: NSObject {
     private var window: NSWindow?
+    private var draft: DailyPlanDraft?
     private let planManager: DailyPlanManager
     private let calendarProviderFactory: CalendarProviderFactory
+    private let onClosed: (() -> Void)?
 
-    init(planManager: DailyPlanManager, calendarProviderFactory: CalendarProviderFactory) {
+    init(
+        planManager: DailyPlanManager,
+        calendarProviderFactory: CalendarProviderFactory,
+        onClosed: (() -> Void)? = nil
+    ) {
         self.planManager = planManager
         self.calendarProviderFactory = calendarProviderFactory
+        self.onClosed = onClosed
     }
 
-    func show() {
+    func show(asChildOf parent: NSWindow? = nil) {
         if window == nil {
             let draft = DailyPlanDraft(seedFrom: planManager)
+            self.draft = draft
             let plannerView = DailyPlannerView(
                 draft: draft,
                 calendarProviderFactory: calendarProviderFactory,
-                onCommit: { draft.commit(into: self.planManager) }
+                onCommit: { [weak self] in
+                    guard let self else { return }
+                    self.draft?.commit(into: self.planManager)
+                    self.window?.close()
+                }
             )
             let hostingController = NSHostingController(rootView: plannerView)
 
@@ -39,6 +51,10 @@ final class DailyPlanWindowController: NSObject {
 
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+
+        if let parent {
+            parent.addChildWindow(window!, ordered: .above)
+        }
     }
 
     func close() {
@@ -48,7 +64,24 @@ final class DailyPlanWindowController: NSObject {
 }
 
 extension DailyPlanWindowController: NSWindowDelegate {
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let draft, draft.hasChanges else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Do you want to save the changes you made?"
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Don't Save")
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: draft.commit(into: planManager); return true
+        case .alertSecondButtonReturn: return true
+        default: return false
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
+        window?.parent?.removeChildWindow(window!)
+        draft = nil
+        onClosed?()
         window = nil
     }
 }
