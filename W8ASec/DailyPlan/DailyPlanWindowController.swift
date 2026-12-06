@@ -71,6 +71,14 @@ extension DailyPlanWindowController: NSWindowDelegate {
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Don't Save")
         alert.addButton(withTitle: "Cancel")
+        // This controller can be parented as a child window of a shielding overlay
+        // (see DailyPlanOverlayWindowController / FullScreenOverlayWindowController), whose
+        // level sits far above NSWindow's ordinary levels. An alert at the default level would
+        // render behind such a parent — invisible — while runModal() still blocks the main
+        // thread and suppresses app-modal key equivalents (including Cmd+Q). Raise the alert's
+        // own window to the shielding level unconditionally so it is always visible above
+        // whatever this controller is parented to, with no effect when there is no parent.
+        alert.window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
         switch alert.runModal() {
         case .alertFirstButtonReturn: draft.commit(into: planManager); return true
         case .alertSecondButtonReturn: return true
