@@ -3,10 +3,20 @@ import SwiftUI
 /// Shown while the scheduler reports `.gap` (no block covers the current time, but the day is
 /// committed). Offers two quick ways out: mark the gap as free time, or add a real block.
 struct GapFillerOverlayView: View {
+    /// When the free-time block this button would create ends, so the label can say so instead
+    /// of leaving the duration a guess (it's capped to whatever's next on the plan, or an hour
+    /// if nothing is).
+    let freeTimeEnds: Date
     let onMarkFreeTime: () -> Void
     let onAddBlock: (TimeBlock) -> Void
 
     @State private var showingAddSheet = false
+
+    private var freeTimeButtonTitle: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "h:mm a"
+        return "Mark as Free Time (until \(formatter.string(from: freeTimeEnds)))"
+    }
 
     var body: some View {
         VStack(spacing: 28) {
@@ -15,7 +25,7 @@ struct GapFillerOverlayView: View {
                 .foregroundStyle(.white)
 
             HStack(spacing: 16) {
-                Button("Mark as Free Time", action: onMarkFreeTime)
+                Button(freeTimeButtonTitle, action: onMarkFreeTime)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
 
@@ -64,8 +74,7 @@ private struct GapFillerAddBlockSheet: View {
                 DatePicker("End", selection: $endTime)
                 Picker("Mode", selection: $mode) {
                     Text("Blocking").tag(TimeBlock.Mode.blocking)
-                    Text("Allowed").tag(TimeBlock.Mode.allowed)
-                    Text("Free Time").tag(TimeBlock.Mode.freeTime)
+                    Text("Free Time").tag(TimeBlock.Mode.allowed)
                 }
             }
 

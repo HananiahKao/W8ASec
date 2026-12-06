@@ -97,6 +97,7 @@ final class DailyPlanOverlayWindowController: NSObject {
             DailyPlannerView(planManager: planManager, calendarProviderFactory: calendarProviderFactory)
         case .gap:
             GapFillerOverlayView(
+                freeTimeEnds: freeTimeEnd(from: Date()),
                 onMarkFreeTime: { [weak self] in self?.markFreeTime() },
                 onAddBlock: { [weak self] block in
                     self?.planManager.addBlock(block)
@@ -112,14 +113,22 @@ final class DailyPlanOverlayWindowController: NSObject {
         }
     }
 
+    /// Caps at whatever's next on the plan so "Free Time" can't silently swallow a later block;
+    /// falls back to an hour when nothing follows soon.
+    private func freeTimeEnd(from now: Date) -> Date {
+        let fallback = now.addingTimeInterval(3600)
+        guard let next = planManager.nextBlockStart(after: now) else { return fallback }
+        return min(next, fallback)
+    }
+
     private func markFreeTime() {
         let now = Date()
         let freeTimeBlock = TimeBlock(
             id: UUID(),
             title: "Free Time",
             startTime: now,
-            endTime: now.addingTimeInterval(3600),
-            mode: .freeTime,
+            endTime: freeTimeEnd(from: now),
+            mode: .allowed,
             sourceItemIdentifier: nil,
             sourceKind: .none,
             sourceCalendarIdentifier: nil

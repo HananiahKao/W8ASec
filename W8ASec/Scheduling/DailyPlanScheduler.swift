@@ -45,7 +45,7 @@ final class DailyPlanScheduler: ObservableObject {
             switch block.mode {
             case .blocking:
                 newStatus = .blocking(block)
-            case .allowed, .freeTime:
+            case .allowed:
                 newStatus = .freeTime
             }
         } else {

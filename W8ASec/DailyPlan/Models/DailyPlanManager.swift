@@ -40,14 +40,32 @@ final class DailyPlanManager: ObservableObject {
         persist()
     }
 
+    /// Manual/reminder blocks (`sourceKind != .event`) are the user deliberately overriding
+    /// whatever a synced calendar event says for that time, so they win over event blocks
+    /// outright — otherwise a Free Time block dropped on top of a blocking event could never
+    /// take priority, since the event block remains in the plan alongside it. Only within the
+    /// same tier does `.blocking` take priority (covers two manual blocks or two event blocks
+    /// overlapping, which shouldn't normally happen but should still resolve deterministically).
     func block(covering date: Date) -> TimeBlock? {
-        let covering = plan.blocks
-            .filter { $0.startTime <= date && date < $0.endTime }
-            .sorted { $0.startTime < $1.startTime }
-        if let blocking = covering.first(where: { $0.mode == .blocking }) {
+        let covering = plan.blocks.filter { $0.startTime <= date && date < $0.endTime }
+        guard !covering.isEmpty else { return nil }
+
+        let overrides = covering.filter { $0.sourceKind != .event }
+        let tier = overrides.isEmpty ? covering : overrides
+
+        if let blocking = tier.first(where: { $0.mode == .blocking }) {
             return blocking
         }
-        return covering.first
+        return tier.sorted { $0.startTime < $1.startTime }.first
+    }
+
+    /// Earliest `startTime` of any block strictly after `date`, used to cap a "Mark as Free
+    /// Time" block so it doesn't run past something already on the plan.
+    func nextBlockStart(after date: Date) -> Date? {
+        plan.blocks
+            .map(\.startTime)
+            .filter { $0 > date }
+            .min()
     }
 
     private func persist() {

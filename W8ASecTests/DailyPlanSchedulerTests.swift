@@ -21,7 +21,7 @@ struct DailyPlanSchedulerTests {
     @Test func committedPlanWithAllowedBlockCoveringNowIsFreeTime() {
         let manager = DailyPlanManager(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
         let now = Date()
-        manager.addBlock(TimeBlock(id: UUID(), title: "Lunch", startTime: now.addingTimeInterval(-60), endTime: now.addingTimeInterval(60), mode: .freeTime, sourceItemIdentifier: nil, sourceKind: .none, sourceCalendarIdentifier: nil))
+        manager.addBlock(TimeBlock(id: UUID(), title: "Lunch", startTime: now.addingTimeInterval(-60), endTime: now.addingTimeInterval(60), mode: .allowed, sourceItemIdentifier: nil, sourceKind: .none, sourceCalendarIdentifier: nil))
         manager.commit()
         let scheduler = DailyPlanScheduler(planManager: manager)
         scheduler.evaluateNow(now: now)

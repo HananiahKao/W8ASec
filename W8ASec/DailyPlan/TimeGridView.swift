@@ -35,7 +35,7 @@ struct TimeGridView: View {
                         title: "Free Time",
                         startTime: Date(),
                         endTime: Date().addingTimeInterval(3600),
-                        mode: .freeTime,
+                        mode: .allowed,
                         sourceItemIdentifier: nil,
                         sourceKind: .none,
                         sourceCalendarIdentifier: nil
@@ -125,7 +125,12 @@ struct TimeGridView: View {
                     .lineLimit(1)
             }
             .padding(4)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // `maxHeight: .infinity` + `contentShape` matter here: with `.buttonStyle(.plain)`,
+            // the hit target is the label's own rendered size, not the `.frame(height:)` applied
+            // below to the button as a whole — without these the colored rectangle looked
+            // tappable but only the text glyphs actually responded to clicks.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .frame(height: height)
@@ -139,8 +144,7 @@ struct TimeGridView: View {
     private func color(for mode: TimeBlock.Mode) -> Color {
         switch mode {
         case .blocking: return .red
-        case .allowed: return .blue
-        case .freeTime: return .green
+        case .allowed: return .green
         }
     }
 
@@ -178,8 +182,7 @@ private struct TimeBlockEditSheet: View {
 
             Picker("Mode", selection: $block.mode) {
                 Text("Blocking").tag(TimeBlock.Mode.blocking)
-                Text("Allowed").tag(TimeBlock.Mode.allowed)
-                Text("Free Time").tag(TimeBlock.Mode.freeTime)
+                Text("Free Time").tag(TimeBlock.Mode.allowed)
             }
             .pickerStyle(.segmented)
 
