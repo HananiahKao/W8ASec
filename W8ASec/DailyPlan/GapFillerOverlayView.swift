@@ -74,7 +74,7 @@ private struct GapFillerAddBlockSheet: View {
                 DatePicker("End", selection: $endTime)
                 Picker("Mode", selection: $mode) {
                     Text("Blocking").tag(TimeBlock.Mode.blocking)
-                    Text("Free Time").tag(TimeBlock.Mode.allowed)
+                    Text("Allowed").tag(TimeBlock.Mode.allowed)
                 }
             }
 

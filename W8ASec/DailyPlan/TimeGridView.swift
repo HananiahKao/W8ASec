@@ -180,7 +180,7 @@ private struct TimeBlockEditSheet: View {
 
             Picker("Mode", selection: $block.mode) {
                 Text("Blocking").tag(TimeBlock.Mode.blocking)
-                Text("Free Time").tag(TimeBlock.Mode.allowed)
+                Text("Allowed").tag(TimeBlock.Mode.allowed)
             }
             .pickerStyle(.segmented)
 
