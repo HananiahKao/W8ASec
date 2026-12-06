@@ -77,10 +77,19 @@ final class DailyPlanDraft: ObservableObject {
     /// compares equal between `plan` and `seededPlan` instead of differing only by `UUID()`.
     func syncCalendarEvents(_ items: [ScheduleItem], defaultModeStore: CalendarDefaultModeStore) {
         seededPlan.syncCalendarEvents(items, defaultModeStore: defaultModeStore)
-        let seededIDsByItemID = Dictionary(uniqueKeysWithValues: items.compactMap { item -> (String, UUID)? in
-            guard let block = seededPlan.blocks.first(where: { $0.sourceItemIdentifier == item.id }) else { return nil }
-            return (item.id, block.id)
-        })
+        // `uniquingKeysWith` (not `uniqueKeysWithValues`), because `items` can legitimately
+        // contain two entries with the same `id` — a recurring EventKit event can report more
+        // than one occurrence today under the same identifier, and a Google event can appear
+        // once per calendar it's shared into. `DailyPlan.syncCalendarEvents` already tolerates
+        // that (the second occurrence just re-updates the same block); this map must too, rather
+        // than crashing the whole app on every planner open whenever that happens.
+        let seededIDsByItemID = Dictionary(
+            items.compactMap { item -> (String, UUID)? in
+                guard let block = seededPlan.blocks.first(where: { $0.sourceItemIdentifier == item.id }) else { return nil }
+                return (item.id, block.id)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
         plan.syncCalendarEvents(
             items,
             defaultModeStore: defaultModeStore,

@@ -109,6 +109,23 @@ struct DailyPlanDraftTests {
         #expect(draft.hasChanges == true)
     }
 
+    /// `items` can legitimately contain two entries with the same `id` (a recurring EventKit
+    /// event reporting more than one occurrence today under the same identifier, or one Google
+    /// event shared into two calendars). The id-reuse map built while syncing `seededPlan` must
+    /// tolerate that instead of crashing on a duplicate-key dictionary build.
+    @Test func syncCalendarEventsToleratesDuplicateItemIDsWithoutCrashing() {
+        let manager = makeManager()
+        let draft = DailyPlanDraft(seedFrom: manager)
+        let store = makeStore()
+        let start = Date()
+        let item = ScheduleItem(id: "evt-1", kind: .event, title: "Standup", startTime: start, endTime: start.addingTimeInterval(1800), calendarIdentifier: "cal-1")
+
+        draft.syncCalendarEvents([item, item], defaultModeStore: store)
+
+        #expect(draft.plan.blocks.count == 1)
+        #expect(draft.hasChanges == false)
+    }
+
     @Test func commitWritesDraftBlocksToManagerAndClearsChanges() {
         let manager = makeManager()
         let draft = DailyPlanDraft(seedFrom: manager)
