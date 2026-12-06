@@ -23,9 +23,41 @@ final class DailyPlanDraft: ObservableObject {
         seededPlan = manager.plan
     }
 
-    func addBlock(_ block: TimeBlock) { plan.addBlock(block) }
-    func removeBlock(id: UUID) { plan.removeBlock(id: id) }
-    func updateBlock(_ block: TimeBlock) { plan.updateBlock(block) }
+    /// The one piece of genuinely subtle algorithm in this plan: `registerUndo` captures
+    /// `previous` and this same `undoManager` in its handler. When that handler runs — whether
+    /// because the user chose Undo or Redo — it calls `setPlanUndoably` again, which (a) flips
+    /// `plan` back to the captured value and (b) registers *another* undo action restoring the
+    /// value that was current before the flip. `UndoManager` automatically routes a
+    /// registration made while it is performing an undo onto its redo stack (and vice versa), so
+    /// this single recursive method is sufficient for both directions without any separate redo
+    /// bookkeeping.
+    func setPlanUndoably(_ newPlan: DailyPlan, undoManager: UndoManager?) {
+        guard newPlan != plan else { return }
+        let previous = plan
+        plan = newPlan
+        undoManager?.registerUndo(withTarget: self) { target in
+            target.setPlanUndoably(previous, undoManager: undoManager)
+        }
+    }
+
+    func addBlock(_ block: TimeBlock, undoManager: UndoManager?) {
+        var updated = plan
+        updated.addBlock(block)
+        setPlanUndoably(updated, undoManager: undoManager)
+    }
+
+    func removeBlock(id: UUID, undoManager: UndoManager?) {
+        var updated = plan
+        updated.removeBlock(id: id)
+        setPlanUndoably(updated, undoManager: undoManager)
+    }
+
+    func updateBlock(_ block: TimeBlock, undoManager: UndoManager?) {
+        var updated = plan
+        updated.updateBlock(block)
+        setPlanUndoably(updated, undoManager: undoManager)
+    }
+
     func syncCalendarEvents(_ items: [ScheduleItem], defaultModeStore: CalendarDefaultModeStore) {
         plan.syncCalendarEvents(items, defaultModeStore: defaultModeStore)
     }
