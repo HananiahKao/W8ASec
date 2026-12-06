@@ -18,7 +18,6 @@ struct TimeGridView: View {
 
     @State private var editingBlockID: UUID?
     @State private var editedBlock: TimeBlock?
-    @State private var sessionBaseline: DailyPlan?
 
     private var dayStart: Date {
         draft.plan.date
@@ -116,19 +115,20 @@ struct TimeGridView: View {
         // ordering between a new tap and the old popover's dismiss isn't guaranteed), fold its
         // session into the draft first so its edits aren't clobbered by the state reset below.
         if editingBlockID != nil { closeEditSession() }
-        sessionBaseline = draft.plan
         editedBlock = block
         editingBlockID = block.id
     }
 
     /// Folds the whole editing session's net change into the draft as a single undo step, rather
-    /// than one per keystroke. `sessionBaseline` is the plan as it stood when the popover opened;
-    /// applying the final `editedBlock` on top of it and committing that one combined result via
-    /// `setPlanUndoably` is what makes Cmd+Z undo the entire edit in one step.
+    /// than one per keystroke. Builds `updated` from `draft.plan` as it stands right now, not a
+    /// snapshot taken when the popover opened — otherwise any other draft mutation that happened
+    /// while the popover was open (a reminder dropped onto the grid, a calendar sync) would be
+    /// silently reverted here, and `setPlanUndoably`'s own `previous` capture needs to reflect
+    /// that real pre-close state too so Undo restores the right thing.
     private func closeEditSession() {
-        defer { editingBlockID = nil; editedBlock = nil; sessionBaseline = nil }
-        guard let finalEditedBlock = editedBlock, let baseline = sessionBaseline else { return }
-        var updated = baseline
+        defer { editingBlockID = nil; editedBlock = nil }
+        guard let finalEditedBlock = editedBlock else { return }
+        var updated = draft.plan
         updated.updateBlock(finalEditedBlock)
         draft.setPlanUndoably(updated, undoManager: undoManager)
     }
@@ -170,7 +170,7 @@ struct TimeGridView: View {
                     block: editedBlockBinding(fallback: currentEditedBlock),
                     onDelete: {
                         draft.removeBlock(id: block.id, undoManager: undoManager)
-                        editingBlockID = nil; editedBlock = nil; sessionBaseline = nil
+                        editingBlockID = nil; editedBlock = nil
                     }
                 )
             }
