@@ -68,6 +68,11 @@ struct TimeGridView: View {
                             .frame(height: Self.hourHeight, alignment: .top)
                         }
                     }
+                    // `maxWidth: .infinity` matters here: without it this VStack sizes to its
+                    // intrinsic content (the hour-label column), so the drop target below only
+                    // covered that narrow gutter on the left — dropping anywhere over the block
+                    // area to the right (where blocks actually render) silently missed.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: contentHeight)
                     .contentShape(Rectangle())
                     .dropDestination(for: ScheduleItemTransfer.self) { items, location in
@@ -134,18 +139,11 @@ struct TimeGridView: View {
         }
         .buttonStyle(.plain)
         .frame(height: height)
-        .background(color(for: block.mode).opacity(0.3))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(color(for: block.mode), lineWidth: 1))
+        .background(block.mode.color.opacity(0.3))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(block.mode.color, lineWidth: 1))
         .padding(.leading, 56)
         .padding(.trailing, 8)
         .offset(y: top)
-    }
-
-    private func color(for mode: TimeBlock.Mode) -> Color {
-        switch mode {
-        case .blocking: return .red
-        case .allowed: return .green
-        }
     }
 
     private func hourLabel(_ hour: Int) -> String {

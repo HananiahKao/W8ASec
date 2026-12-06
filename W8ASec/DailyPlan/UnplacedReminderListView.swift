@@ -5,6 +5,7 @@ import SwiftUI
 struct UnplacedReminderListView: View {
     @ObservedObject var planManager: DailyPlanManager
     let reminderProvider: ReminderProvider
+    let defaultModeStore: CalendarDefaultModeStore
 
     @State private var reminders: [ScheduleItem] = []
     /// Set when Reminders access isn't granted. Access is only requested from an explicit button
@@ -49,7 +50,19 @@ struct UnplacedReminderListView: View {
                                 .padding(.horizontal, 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
-                                .draggable(ScheduleItemTransfer(item))
+                                .draggable(ScheduleItemTransfer(item)) {
+                                    // Matches `blockRectangle`'s own styling so the preview looks
+                                    // like the block it's about to become, in the mode it'll
+                                    // actually be dropped with.
+                                    let mode = defaultModeStore.defaultMode(for: item.calendarIdentifier)
+                                    Text(item.title)
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                        .padding(4)
+                                        .frame(width: 160, alignment: .leading)
+                                        .background(mode.color.opacity(0.3))
+                                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(mode.color, lineWidth: 1))
+                                }
                             Divider()
                         }
                     }

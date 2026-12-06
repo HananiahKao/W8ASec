@@ -41,7 +41,7 @@ struct DailyPlannerView: View {
             HSplitView {
                 TimeGridView(planManager: planManager, defaultModeStore: defaultModeStore)
                     .frame(minWidth: 320)
-                UnplacedReminderListView(planManager: planManager, reminderProvider: reminderProvider)
+                UnplacedReminderListView(planManager: planManager, reminderProvider: reminderProvider, defaultModeStore: defaultModeStore)
                     .frame(minWidth: 220)
             }
 
