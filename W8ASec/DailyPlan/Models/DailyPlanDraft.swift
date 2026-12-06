@@ -14,13 +14,20 @@ final class DailyPlanDraft: ObservableObject {
 
     var hasChanges: Bool { plan != seededPlan }
 
-    /// No-op if the manager has rolled over to a different day than this draft was seeded for,
-    /// so a stale draft can never write yesterday's blocks into today's plan.
-    func commit(into manager: DailyPlanManager) {
-        guard Calendar.current.isDate(plan.date, inSameDayAs: manager.plan.date) else { return }
+    /// No-op (returning `false`) if the manager has rolled over to a different day than this
+    /// draft was seeded for, so a stale draft can never write yesterday's blocks into today's
+    /// plan. Callers MUST check the return value: silently treating `false` as success leaves
+    /// whatever UI only exits via a successful commit (the `.unplannedDay` overlay, in
+    /// particular) with no way forward — see `DailyPlanOverlayWindowController`'s `.unplannedDay`
+    /// `onCommit` and `DailyPlanWindowController`'s `onCommit`/`windowShouldClose`, both of which
+    /// re-present or keep the window open rather than closing when this returns `false`.
+    @discardableResult
+    func commit(into manager: DailyPlanManager) -> Bool {
+        guard Calendar.current.isDate(plan.date, inSameDayAs: manager.plan.date) else { return false }
         manager.applyDraft(plan)
         plan = manager.plan
         seededPlan = manager.plan
+        return true
     }
 
     /// The one piece of genuinely subtle algorithm in this plan: `registerUndo` captures
@@ -58,7 +65,26 @@ final class DailyPlanDraft: ObservableObject {
         setPlanUndoably(updated, undoManager: undoManager)
     }
 
+    /// Applied to `seededPlan` as well as `plan` so a sync with no other edits never shows up as
+    /// a change — otherwise simply opening and closing the planner, with zero user edits, would
+    /// trigger the "save changes?" alert whenever the calendar had moved since the live plan was
+    /// last committed. Syncing `seededPlan` independently (rather than just copying `plan`'s
+    /// result over) matters for an existing event block the user has already re-moded: that edit
+    /// lives only in `plan`, and a plain copy would silently fold it into the baseline too,
+    /// making it vanish on close. New event blocks get the identical id in both copies — sync
+    /// `seededPlan` first, then hand `plan`'s sync a `makeID` that reuses the id `seededPlan`
+    /// just picked for the same `ScheduleItem` — so a freshly-synced event with no user edit
+    /// compares equal between `plan` and `seededPlan` instead of differing only by `UUID()`.
     func syncCalendarEvents(_ items: [ScheduleItem], defaultModeStore: CalendarDefaultModeStore) {
-        plan.syncCalendarEvents(items, defaultModeStore: defaultModeStore)
+        seededPlan.syncCalendarEvents(items, defaultModeStore: defaultModeStore)
+        let seededIDsByItemID = Dictionary(uniqueKeysWithValues: items.compactMap { item -> (String, UUID)? in
+            guard let block = seededPlan.blocks.first(where: { $0.sourceItemIdentifier == item.id }) else { return nil }
+            return (item.id, block.id)
+        })
+        plan.syncCalendarEvents(
+            items,
+            defaultModeStore: defaultModeStore,
+            makeID: { item in seededIDsByItemID[item.id] ?? UUID() }
+        )
     }
 }

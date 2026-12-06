@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// Hook that lets a holder outside the SwiftUI tree (an `NSWindowDelegate`) force any pending
+/// popover edit session in `TimeGridView` to fold into `draft.plan` before it reads
+/// `draft.plan`/`draft.hasChanges` itself. `TimeGridView` keeps `flush` pointed at its own
+/// `closeEditSession()` for as long as it's on screen; `DailyPlannerView`'s "Commit Plan" button
+/// calls it too, from inside the same SwiftUI tree, so both the button and an AppKit-side
+/// window-close check go through the identical flush before they read the draft.
+final class PopoverEditFlusher {
+    var flush: () -> Void = {}
+}
+
 /// Pane A of the daily planner: a 24-hour grid for today. Calendar-event blocks and any
 /// previously placed manual blocks render as rectangles positioned via `TimeGridMath.yFraction`
 /// (they get there because `DailyPlannerView` already synced them into `draft` — this view
@@ -10,6 +20,7 @@ import SwiftUI
 struct TimeGridView: View {
     @ObservedObject var draft: DailyPlanDraft
     let defaultModeStore: CalendarDefaultModeStore
+    let editFlusher: PopoverEditFlusher
 
     @Environment(\.undoManager) private var undoManager
 
@@ -28,7 +39,11 @@ struct TimeGridView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        // Reassigned on every body evaluation (cheap — just a closure store) rather than once in
+        // `.onAppear`, so it always closes over this render's live `@State`/`@Environment`
+        // values rather than whatever they were the first time the view appeared.
+        editFlusher.flush = { closeEditSession() }
+        return VStack(spacing: 0) {
             HStack {
                 Text("Today")
                     .font(.headline)

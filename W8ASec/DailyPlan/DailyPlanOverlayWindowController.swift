@@ -59,6 +59,7 @@ final class DailyPlanOverlayWindowController: NSObject {
 
     func dismiss() {
         pendingStatus = nil
+        closeGapPlannerIfOpen()
         overlay.dismiss(completion: nil)
     }
 
@@ -66,11 +67,27 @@ final class DailyPlanOverlayWindowController: NSObject {
     /// already in flight finds its window gone and no-ops.
     func forceDismiss() {
         pendingStatus = nil
+        closeGapPlannerIfOpen()
         overlay.forceDismiss()
+    }
+
+    /// Closes the "Open Planner" child window and drops the reference, if one is open. Called
+    /// whenever the overlay this window is parented to is about to be replaced or torn down —
+    /// without this, the child window was left ordered out alongside its now-gone parent with no
+    /// way back, with no delegate reachable to confirm anything. `DailyPlanWindowController.close()`
+    /// closes unconditionally (it does not route through `windowShouldClose`, same as
+    /// `NSWindow.close()`), so any unsaved edits in that draft are discarded here rather than
+    /// confirmed — matching this fix's scope (no orphaned/invisible window, not a full teardown
+    /// redesign with its own confirmation flow for a transition the user didn't directly cause).
+    private func closeGapPlannerIfOpen() {
+        gapPlannerController?.close()
+        gapPlannerController = nil
     }
 
     private func presentWindow(for status: DailyPlanScheduler.Status) {
         guard let screen = NSScreen.main else { return }
+
+        closeGapPlannerIfOpen()
 
         // The old presentation (if any) is being replaced — release its explicit undo manager
         // now rather than waiting on ARC, since it self-retains via any unconsumed action.
@@ -118,7 +135,17 @@ final class DailyPlanOverlayWindowController: NSObject {
                 calendarProviderFactory: calendarProviderFactory,
                 onCommit: { [weak self] in
                     guard let self else { return }
-                    draft.commit(into: self.planManager)
+                    // "Commit Plan" is this overlay's only exit (it has no window chrome to
+                    // close it another way). If the live plan rolled over to a new day while
+                    // this draft was seeded for the old one, `commit` refuses rather than
+                    // writing yesterday's blocks into today's plan — but leaving the user
+                    // staring at the same now-permanently-stale draft would strand them with no
+                    // way forward, in a screen-blocker whose whole point is to never require a
+                    // forced quit. Re-present `.unplannedDay` fresh instead: this seeds a brand
+                    // new `DailyPlanDraft` from the manager's now-current (post-midnight) plan.
+                    if !draft.commit(into: self.planManager) {
+                        self.show(for: .unplannedDay)
+                    }
                 }
             )
         case .gap:
@@ -133,9 +160,20 @@ final class DailyPlanOverlayWindowController: NSObject {
     }
 
     /// Opens the real planner as a titled child window of the overlay, so the full-screen shield
-    /// stays visible behind it rather than being hidden or replaced. Fresh `DailyPlanWindowController`
-    /// per call: each gap presentation gets its own instance rather than reusing one across opens.
+    /// stays visible behind it rather than being hidden or replaced. Reuses the existing
+    /// `gapPlannerController` if one is already open (a second "Open Planner" click, say) rather
+    /// than unconditionally creating a new one: creating a second controller here would
+    /// deallocate the first while its window was still on screen, leaving that window with no
+    /// delegate (so no discard-confirmation on close) and a dead `weak self` capture in its
+    /// "Commit Plan" closure. `show(asChildOf:)` itself no-ops window creation when its window
+    /// is already non-nil and just re-orders/re-parents it, so calling it again here on the
+    /// existing controller just brings it back to the front.
     private func openPlannerForGap() {
+        if let existing = gapPlannerController {
+            existing.show(asChildOf: overlay.currentWindow)
+            return
+        }
+
         let controller = DailyPlanWindowController(
             planManager: planManager,
             calendarProviderFactory: calendarProviderFactory,

@@ -52,7 +52,15 @@ struct DailyPlan: Codable, Equatable {
     /// items become new blocks using the calendar's default mode. Blocks for items no longer
     /// present in `items` are deliberately left alone, so a transient fetch failure (or a
     /// filtered-out calendar) doesn't wipe plan data.
-    mutating func syncCalendarEvents(_ items: [ScheduleItem], defaultModeStore: CalendarDefaultModeStore) {
+    /// `makeID` lets a caller control the id assigned to a newly-created block (default: a fresh
+    /// random one) — `DailyPlanDraft.syncCalendarEvents` uses this to keep a new event block's id
+    /// identical between `plan` and `seededPlan` so a sync with no user edits doesn't register as
+    /// a change merely because two independent `UUID()` calls produced different ids.
+    mutating func syncCalendarEvents(
+        _ items: [ScheduleItem],
+        defaultModeStore: CalendarDefaultModeStore,
+        makeID: (ScheduleItem) -> UUID = { _ in UUID() }
+    ) {
         for item in items {
             guard let startTime = item.startTime else { continue }
             let endTime = item.endTime ?? startTime.addingTimeInterval(3600)
@@ -63,7 +71,7 @@ struct DailyPlan: Codable, Equatable {
                 blocks[index].endTime = endTime
             } else {
                 let block = TimeBlock(
-                    id: UUID(),
+                    id: makeID(item),
                     title: item.title,
                     startTime: startTime,
                     endTime: endTime,

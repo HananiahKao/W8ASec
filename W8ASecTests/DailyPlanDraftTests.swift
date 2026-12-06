@@ -57,7 +57,12 @@ struct DailyPlanDraftTests {
         #expect(manager.plan == managerBefore)
     }
 
-    @Test func syncCalendarEventsMergesIntoDraftOnly() {
+    /// A calendar sync with no other edits must never register as a change — it's part of the
+    /// draft's baseline, not something the user did. Otherwise simply opening and closing the
+    /// planner (zero edits) would trigger the "save changes?" alert whenever the calendar had
+    /// moved since the live plan was last committed, which is exactly the alert path that caused
+    /// the original lockout incident.
+    @Test func syncCalendarEventsMergesIntoDraftOnlyAndCountsAsNoChange() {
         let manager = makeManager()
         let draft = DailyPlanDraft(seedFrom: manager)
         let managerBefore = manager.plan
@@ -67,8 +72,41 @@ struct DailyPlanDraftTests {
 
         #expect(draft.plan.blocks.count == 1)
         #expect(draft.plan.blocks.first?.sourceItemIdentifier == "evt-1")
-        #expect(draft.hasChanges == true)
+        #expect(draft.hasChanges == false)
         #expect(manager.plan == managerBefore)
+    }
+
+    /// A genuine user edit (re-moding a synced event block) made before a second sync must
+    /// survive that sync — the sync only touches title/time on an already-known event, so the
+    /// mode override the user already made keeps `plan` and `seededPlan` apart.
+    @Test func userModeEditSurvivesASecondCalendarSync() {
+        let manager = makeManager()
+        let draft = DailyPlanDraft(seedFrom: manager)
+        let store = makeStore()
+        // Explicit, known default (store's own default for an unset calendar is `.blocking`,
+        // which would make the "edit" below a no-op) so the edit is unambiguously a real change.
+        store.setDefaultMode(.allowed, for: "cal-1")
+        let start = Date()
+        let item = ScheduleItem(id: "evt-1", kind: .event, title: "Standup", startTime: start, endTime: start.addingTimeInterval(1800), calendarIdentifier: "cal-1")
+
+        draft.syncCalendarEvents([item], defaultModeStore: store)
+        #expect(draft.hasChanges == false)
+
+        guard var edited = draft.plan.blocks.first(where: { $0.sourceItemIdentifier == "evt-1" }) else {
+            Issue.record("expected a synced block for evt-1")
+            return
+        }
+        #expect(edited.mode == .allowed)
+        edited.mode = .blocking
+        draft.updateBlock(edited, undoManager: nil)
+        #expect(draft.hasChanges == true)
+
+        // Re-sync the same item (e.g. the user tapped "Grant Access" again) — the mode override
+        // must still be there afterward, and the draft must still show it as a real change.
+        draft.syncCalendarEvents([item], defaultModeStore: store)
+
+        #expect(draft.plan.blocks.first(where: { $0.sourceItemIdentifier == "evt-1" })?.mode == .blocking)
+        #expect(draft.hasChanges == true)
     }
 
     @Test func commitWritesDraftBlocksToManagerAndClearsChanges() {
@@ -77,8 +115,9 @@ struct DailyPlanDraftTests {
         let block = makeBlock(title: "Gym")
         draft.addBlock(block, undoManager: nil)
 
-        draft.commit(into: manager)
+        let committed = draft.commit(into: manager)
 
+        #expect(committed == true)
         #expect(manager.plan.blocks == draft.plan.blocks)
         #expect(manager.plan.blocks.contains(where: { $0.id == block.id }))
         #expect(manager.plan.committed == true)
@@ -93,8 +132,9 @@ struct DailyPlanDraftTests {
         manager.reloadIfNewDay(now: tomorrow)
         let managerBefore = manager.plan
 
-        draft.commit(into: manager)
+        let committed = draft.commit(into: manager)
 
+        #expect(committed == false)
         #expect(manager.plan == managerBefore)
         #expect(manager.plan.blocks.isEmpty)
         #expect(manager.plan.committed == false)

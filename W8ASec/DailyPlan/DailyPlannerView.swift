@@ -10,6 +10,11 @@ struct DailyPlannerView: View {
     var reminderProvider: ReminderProvider = EventKitReminderProvider()
     var defaultModeStore: CalendarDefaultModeStore = CalendarDefaultModeStore()
     let onCommit: () -> Void
+    /// Defaults to a private instance for the `.unplannedDay` overlay case, which never closes
+    /// except via a successful `onCommit()` and so has no external caller that needs to force a
+    /// flush before reading `draft.plan`. `DailyPlanWindowController` passes its own instance so
+    /// `windowShouldClose(_:)` can flush an open popover's edits before checking `hasChanges`.
+    var editFlusher: PopoverEditFlusher = PopoverEditFlusher()
 
     @State private var calendarErrorMessage: String?
     /// Set when the active provider reports no access/connection. Access is then only requested
@@ -40,7 +45,7 @@ struct DailyPlannerView: View {
             }
 
             HSplitView {
-                TimeGridView(draft: draft, defaultModeStore: defaultModeStore)
+                TimeGridView(draft: draft, defaultModeStore: defaultModeStore, editFlusher: editFlusher)
                     .frame(minWidth: 320)
                 UnplacedReminderListView(draft: draft, reminderProvider: reminderProvider, defaultModeStore: defaultModeStore)
                     .frame(minWidth: 220)
@@ -49,6 +54,10 @@ struct DailyPlannerView: View {
             HStack {
                 Spacer()
                 Button("Commit Plan") {
+                    // Fold any still-open popover's live edits into `draft.plan` first — the
+                    // popover's own dismiss callback isn't guaranteed to have run yet, and
+                    // `onCommit()` reads `draft.plan` directly.
+                    editFlusher.flush()
                     onCommit()
                 }
                 .keyboardShortcut(.return, modifiers: .command)
