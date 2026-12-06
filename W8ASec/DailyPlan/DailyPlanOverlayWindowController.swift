@@ -16,13 +16,22 @@ final class DailyPlanOverlayWindowController: NSObject {
     private let planManager: DailyPlanManager
     private let calendarProviderFactory: CalendarProviderFactory
 
-    /// Fires after the gap-filler mutates the plan ("Mark as Free Time" / "Add a block"), so the
-    /// caller can re-evaluate the scheduler immediately instead of waiting for the next tick.
-    var onPlanChanged: (() -> Void)?
-
     /// Set while a dismiss-then-present transition is in flight, so a `show(for:)` that arrives
     /// mid-fade replaces the queued content rather than racing a second animation.
     private var pendingStatus: DailyPlanScheduler.Status?
+
+    /// The "Open Planner" window opened from the gap-filler, as a child of the overlay window.
+    /// Fresh per gap presentation — never reused across a different parent.
+    private var gapPlannerController: DailyPlanWindowController?
+
+    /// Explicit `UndoManager` for the `.unplannedDay` case, which hosts `DailyPlannerView` directly
+    /// inside this borderless overlay window rather than an ordinary `NSWindow`, and so may not
+    /// vend a default undo manager via the responder chain. `EnvironmentValues.undoManager` is
+    /// get-only in this SDK (SwiftUI reads it from the hosting window itself), so this is handed
+    /// to the window via `DailyPlanOverlayWindow.explicitUndoManager` rather than `.environment(...)`.
+    /// Torn down (via `removeAllActions()`) whenever a new status replaces this presentation,
+    /// since the manager self-retains through any unconsumed registered action in its closures.
+    private var unplannedDayUndoManager: UndoManager?
 
     init(planManager: DailyPlanManager, calendarProviderFactory: CalendarProviderFactory) {
         self.planManager = planManager
@@ -63,6 +72,14 @@ final class DailyPlanOverlayWindowController: NSObject {
     private func presentWindow(for status: DailyPlanScheduler.Status) {
         guard let screen = NSScreen.main else { return }
 
+        // The old presentation (if any) is being replaced — release its explicit undo manager
+        // now rather than waiting on ARC, since it self-retains via any unconsumed action.
+        unplannedDayUndoManager?.removeAllActions()
+        unplannedDayUndoManager = nil
+        if status == .unplannedDay {
+            unplannedDayUndoManager = UndoManager()
+        }
+
         let hosting = NSHostingView(rootView: makeContentView(for: status))
         hosting.autoresizingMask = [.width, .height]
         hosting.frame = screen.frame
@@ -75,12 +92,13 @@ final class DailyPlanOverlayWindowController: NSObject {
             screen: screen
         )
         win.contentView = hosting
+        win.explicitUndoManager = unplannedDayUndoManager
 
         overlay.show(window: win, hidesCursor: Self.hidesCursor(for: status))
     }
 
     /// `.blocking` is a passive shield (no mouse interaction), so the cursor is hidden as for the
-    /// break overlay. `.gap` (buttons + add-block sheet) and `.unplannedDay` (drag-and-drop planner)
+    /// break overlay. `.gap` ("Open Planner" button) and `.unplannedDay` (drag-and-drop planner)
     /// are interactive and need a visible cursor. The shared controller tracks per-window whether it
     /// hid the cursor, so hide/unhide stay balanced across any status transition.
     private static func hidesCursor(for status: DailyPlanScheduler.Status) -> Bool {
@@ -104,14 +122,7 @@ final class DailyPlanOverlayWindowController: NSObject {
                 }
             )
         case .gap:
-            GapFillerOverlayView(
-                freeTimeEnds: freeTimeEnd(from: Date()),
-                onMarkFreeTime: { [weak self] in self?.markFreeTime() },
-                onAddBlock: { [weak self] block in
-                    self?.planManager.addBlock(block)
-                    self?.onPlanChanged?()
-                }
-            )
+            GapFillerOverlayView(onOpenPlanner: { [weak self] in self?.openPlannerForGap() })
         case .blocking(let block):
             BlockDetailOverlayView(block: block)
         case .freeTime:
@@ -121,35 +132,30 @@ final class DailyPlanOverlayWindowController: NSObject {
         }
     }
 
-    /// Caps at whatever's next on the plan so "Free Time" can't silently swallow a later block;
-    /// falls back to an hour when nothing follows soon.
-    private func freeTimeEnd(from now: Date) -> Date {
-        let fallback = now.addingTimeInterval(3600)
-        guard let next = planManager.nextBlockStart(after: now) else { return fallback }
-        return min(next, fallback)
-    }
-
-    private func markFreeTime() {
-        let now = Date()
-        let freeTimeBlock = TimeBlock(
-            id: UUID(),
-            title: "Free Time",
-            startTime: now,
-            endTime: freeTimeEnd(from: now),
-            mode: .allowed,
-            sourceItemIdentifier: nil,
-            sourceKind: .none,
-            sourceCalendarIdentifier: nil
+    /// Opens the real planner as a titled child window of the overlay, so the full-screen shield
+    /// stays visible behind it rather than being hidden or replaced. Fresh `DailyPlanWindowController`
+    /// per call: each gap presentation gets its own instance rather than reusing one across opens.
+    private func openPlannerForGap() {
+        let controller = DailyPlanWindowController(
+            planManager: planManager,
+            calendarProviderFactory: calendarProviderFactory,
+            onClosed: { [weak self] in self?.gapPlannerController = nil }
         )
-        planManager.addBlock(freeTimeBlock)
-        onPlanChanged?()
+        gapPlannerController = controller
+        controller.show(asChildOf: overlay.currentWindow)
     }
 }
 
-/// Borderless overlay window that can still become key/main, so the gap-filler's sheet and
-/// `DailyPlannerView`'s text fields/drag interactions receive keyboard focus. Unlike
+/// Borderless overlay window that can still become key/main, so the gap-filler's "Open Planner"
+/// button and `DailyPlannerView`'s text fields/drag interactions receive keyboard focus. Unlike
 /// `BreakOverlayWindowController`'s window, this one needs no spacebar handling.
 private final class DailyPlanOverlayWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    /// Set for the `.unplannedDay` presentation so `DailyPlannerView`'s edits have a real
+    /// `UndoManager` to register with, guaranteed non-nil rather than whatever the responder
+    /// chain would otherwise vend for a borderless window. `nil` for every other status.
+    var explicitUndoManager: UndoManager?
+    override var undoManager: UndoManager? { explicitUndoManager }
 }

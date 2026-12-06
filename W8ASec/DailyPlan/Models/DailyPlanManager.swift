@@ -50,15 +50,6 @@ final class DailyPlanManager: ObservableObject {
         plan.block(covering: date)
     }
 
-    /// Earliest `startTime` of any block strictly after `date`, used to cap a "Mark as Free
-    /// Time" block so it doesn't run past something already on the plan.
-    func nextBlockStart(after date: Date) -> Date? {
-        plan.blocks
-            .map(\.startTime)
-            .filter { $0 > date }
-            .min()
-    }
-
     private func persist() {
         do {
             try store.save(plan, to: fileURL)

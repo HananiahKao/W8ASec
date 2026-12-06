@@ -16,6 +16,11 @@ final class FullScreenOverlayWindowController: NSObject {
 
     var isShowing: Bool { window != nil }
 
+    /// The window currently being shown (or `nil`), so a caller can parent another window to it
+    /// (e.g. the gap-filler's "Open Planner" child window) without this controller exposing its
+    /// own window type.
+    var currentWindow: NSWindow? { window }
+
     func show(window win: NSWindow, hidesCursor: Bool = true) {
         guard window == nil else { return }
 
