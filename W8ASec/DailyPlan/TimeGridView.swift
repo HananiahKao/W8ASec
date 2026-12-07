@@ -1,22 +1,37 @@
 import SwiftUI
 
+/// Hook that lets a holder outside the SwiftUI tree (an `NSWindowDelegate`) force any pending
+/// popover edit session in `TimeGridView` to fold into `draft.plan` before it reads
+/// `draft.plan`/`draft.hasChanges` itself. `TimeGridView` keeps `flush` pointed at its own
+/// `closeEditSession()` for as long as it's on screen; `DailyPlannerView`'s "Commit Plan" button
+/// calls it too, from inside the same SwiftUI tree, so both the button and an AppKit-side
+/// window-close check go through the identical flush before they read the draft.
+final class PopoverEditFlusher {
+    var flush: () -> Void = {}
+}
+
 /// Pane A of the daily planner: a 24-hour grid for today. Calendar-event blocks and any
 /// previously placed manual blocks render as rectangles positioned via `TimeGridMath.yFraction`
-/// (they get there because `DailyPlannerView` already synced them into `planManager` — this view
+/// (they get there because `DailyPlannerView` already synced them into `draft` — this view
 /// doesn't fetch events itself). Dropping a reminder from Pane B onto an hour row creates a new
-/// block via `TimeBlockFactory`. Tapping any block opens an edit sheet; a `+` button adds a
-/// manual Free Time block through the same sheet.
+/// block via `TimeBlockFactory`. Tapping any block opens a live-editing popover
+/// (`TimeBlockEditPopover`); a `+` button adds a manual Free Time block and opens the same
+/// popover on it immediately.
 struct TimeGridView: View {
-    @ObservedObject var planManager: DailyPlanManager
+    @ObservedObject var draft: DailyPlanDraft
     let defaultModeStore: CalendarDefaultModeStore
+    let editFlusher: PopoverEditFlusher
+
+    @Environment(\.undoManager) private var undoManager
 
     private static let hourHeight: CGFloat = 56
     private static let hours = Array(0..<24)
 
-    @State private var editingBlock: TimeBlock?
+    @State private var editingBlockID: UUID?
+    @State private var editedBlock: TimeBlock?
 
     private var dayStart: Date {
-        planManager.plan.date
+        draft.plan.date
     }
 
     private var contentHeight: CGFloat {
@@ -24,13 +39,17 @@ struct TimeGridView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        // Reassigned on every body evaluation (cheap — just a closure store) rather than once in
+        // `.onAppear`, so it always closes over this render's live `@State`/`@Environment`
+        // values rather than whatever they were the first time the view appeared.
+        editFlusher.flush = { closeEditSession() }
+        return VStack(spacing: 0) {
             HStack {
                 Text("Today")
                     .font(.headline)
                 Spacer()
                 Button {
-                    editingBlock = TimeBlock(
+                    let newBlock = TimeBlock(
                         id: UUID(),
                         title: "Free Time",
                         startTime: Date(),
@@ -40,6 +59,8 @@ struct TimeGridView: View {
                         sourceKind: .none,
                         sourceCalendarIdentifier: nil
                     )
+                    draft.addBlock(newBlock, undoManager: undoManager)
+                    startEditing(newBlock)
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -84,48 +105,61 @@ struct TimeGridView: View {
                             dayStart: dayStart,
                             defaultModeStore: defaultModeStore
                         )
-                        planManager.addBlock(block)
+                        draft.addBlock(block, undoManager: undoManager)
                         return true
                     }
 
-                    ForEach(planManager.plan.blocks) { block in
+                    ForEach(draft.plan.blocks) { block in
                         blockRectangle(for: block)
                     }
                 }
                 .frame(height: contentHeight)
             }
         }
-        .sheet(item: $editingBlock) { block in
-            TimeBlockEditSheet(
-                block: block,
-                isNew: !planManager.plan.blocks.contains(where: { $0.id == block.id }),
-                onSave: { saved in
-                    if planManager.plan.blocks.contains(where: { $0.id == saved.id }) {
-                        planManager.updateBlock(saved)
-                    } else {
-                        planManager.addBlock(saved)
-                    }
-                    editingBlock = nil
-                },
-                onDelete: {
-                    planManager.removeBlock(id: block.id)
-                    editingBlock = nil
-                }
-            )
-        }
+    }
+
+    /// What to render for a stored block: the real block, unless it's the one currently open in
+    /// the edit popover, in which case the live local copy (`editedBlock`) takes over so edits
+    /// are visible immediately without touching `draft` (and thus without spamming undo).
+    private func displayBlock(for block: TimeBlock) -> TimeBlock {
+        block.id == editingBlockID ? (editedBlock ?? block) : block
+    }
+
+    private func startEditing(_ block: TimeBlock) {
+        // If another block's popover is still open (its own dismiss callback hasn't run yet —
+        // ordering between a new tap and the old popover's dismiss isn't guaranteed), fold its
+        // session into the draft first so its edits aren't clobbered by the state reset below.
+        if editingBlockID != nil { closeEditSession() }
+        editedBlock = block
+        editingBlockID = block.id
+    }
+
+    /// Folds the whole editing session's net change into the draft as a single undo step, rather
+    /// than one per keystroke. Builds `updated` from `draft.plan` as it stands right now, not a
+    /// snapshot taken when the popover opened — otherwise any other draft mutation that happened
+    /// while the popover was open (a reminder dropped onto the grid, a calendar sync) would be
+    /// silently reverted here, and `setPlanUndoably`'s own `previous` capture needs to reflect
+    /// that real pre-close state too so Undo restores the right thing.
+    private func closeEditSession() {
+        defer { editingBlockID = nil; editedBlock = nil }
+        guard let finalEditedBlock = editedBlock else { return }
+        var updated = draft.plan
+        updated.updateBlock(finalEditedBlock)
+        draft.setPlanUndoably(updated, undoManager: undoManager)
     }
 
     private func blockRectangle(for block: TimeBlock) -> some View {
-        let startFraction = max(0, min(1, TimeGridMath.yFraction(for: block.startTime, dayStart: dayStart)))
-        let endFraction = max(0, min(1, TimeGridMath.yFraction(for: block.endTime, dayStart: dayStart)))
+        let displayed = displayBlock(for: block)
+        let startFraction = max(0, min(1, TimeGridMath.yFraction(for: displayed.startTime, dayStart: dayStart)))
+        let endFraction = max(0, min(1, TimeGridMath.yFraction(for: displayed.endTime, dayStart: dayStart)))
         let top = startFraction * contentHeight
         let height = max(4, (endFraction - startFraction) * contentHeight)
 
         return Button {
-            editingBlock = block
+            startEditing(block)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(block.title)
+                Text(displayed.title)
                     .font(.caption)
                     .lineLimit(1)
             }
@@ -139,11 +173,42 @@ struct TimeGridView: View {
         }
         .buttonStyle(.plain)
         .frame(height: height)
-        .background(block.mode.color.opacity(0.3))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(block.mode.color, lineWidth: 1))
+        .background(displayed.mode.color.opacity(0.3))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(displayed.mode.color, lineWidth: 1))
+        // `.popover` is attached here, before `.padding`/`.offset`: those later modifiers only
+        // change where this view is drawn, not its layout frame, so a popover attached after
+        // them would anchor to the undisplaced frame (effectively the top of the ZStack) instead
+        // of to the block's own rectangle.
+        .popover(isPresented: popoverPresented(for: block.id)) {
+            if let currentEditedBlock = editedBlock, editingBlockID == block.id {
+                TimeBlockEditPopover(
+                    block: editedBlockBinding(fallback: currentEditedBlock),
+                    onDelete: {
+                        draft.removeBlock(id: block.id, undoManager: undoManager)
+                        editingBlockID = nil; editedBlock = nil
+                    }
+                )
+            }
+        }
         .padding(.leading, 56)
         .padding(.trailing, 8)
         .offset(y: top)
+    }
+
+    private func popoverPresented(for blockID: UUID) -> Binding<Bool> {
+        Binding(
+            get: { editingBlockID == blockID },
+            set: { isPresented in
+                if !isPresented && editingBlockID == blockID { closeEditSession() }
+            }
+        )
+    }
+
+    private func editedBlockBinding(fallback: TimeBlock) -> Binding<TimeBlock> {
+        Binding(
+            get: { editedBlock ?? fallback },
+            set: { editedBlock = $0 }
+        )
     }
 
     private func hourLabel(_ hour: Int) -> String {
@@ -151,49 +216,5 @@ struct TimeGridView: View {
         formatter.dateFormat = "ha"
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: dayStart) ?? dayStart
         return formatter.string(from: date)
-    }
-}
-
-/// Edit sheet shared by tapping an existing block and by the `+` manual-block button.
-private struct TimeBlockEditSheet: View {
-    @State private var block: TimeBlock
-    let isNew: Bool
-    let onSave: (TimeBlock) -> Void
-    let onDelete: () -> Void
-
-    init(block: TimeBlock, isNew: Bool, onSave: @escaping (TimeBlock) -> Void, onDelete: @escaping () -> Void) {
-        _block = State(initialValue: block)
-        self.isNew = isNew
-        self.onSave = onSave
-        self.onDelete = onDelete
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(isNew ? "New Block" : "Edit Block")
-                .font(.headline)
-
-            TextField("Title", text: $block.title)
-
-            DatePicker("Start", selection: $block.startTime, displayedComponents: [.hourAndMinute])
-            DatePicker("End", selection: $block.endTime, displayedComponents: [.hourAndMinute])
-
-            Picker("Mode", selection: $block.mode) {
-                Text("Blocking").tag(TimeBlock.Mode.blocking)
-                Text("Allowed").tag(TimeBlock.Mode.allowed)
-            }
-            .pickerStyle(.segmented)
-
-            HStack {
-                if !isNew {
-                    Button("Delete", role: .destructive, action: onDelete)
-                }
-                Spacer()
-                Button("Save") { onSave(block) }
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding()
-        .frame(minWidth: 320)
     }
 }

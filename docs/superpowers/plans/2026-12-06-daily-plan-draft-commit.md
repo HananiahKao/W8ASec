@@ -84,7 +84,7 @@ Expected: FAIL to build (unknown members).
 Run: `xcodebuild test -scheme W8ASec -destination 'platform=macOS' -only-testing:W8ASecTests/DailyPlanTests`
 Expected: PASS
 
-- [ ] **Step 5: Refactor `DailyPlanManager` to delegate to `DailyPlan`'s new methods**, e.g. `addBlock(_:)` becomes `plan.addBlock(block); persist()`. Remove `nextBlockStart(after:)` entirely (confirmed dead — only the gap-filler's old "Mark as Free Time" used it, which Task 7 removes). Add `func applyDraft(_ draftPlan: DailyPlan) { plan.blocks = draftPlan.blocks; plan.committed = true; persist() }`.
+- [ ] **Step 5: Refactor `DailyPlanManager` to delegate to `DailyPlan`'s new methods**, e.g. `addBlock(_:)` becomes `plan.addBlock(block); persist()`. Leave `nextBlockStart(after:)` as-is for now — it's still called by `DailyPlanOverlayWindowController`'s gap-filler code until Task 7 removes that call site; Task 7 deletes `nextBlockStart(after:)` itself once its only caller is gone. Add `func applyDraft(_ draftPlan: DailyPlan) { plan.blocks = draftPlan.blocks; plan.committed = true; persist() }`.
 
 - [ ] **Step 6: Run the full existing suite to confirm no regression.**
 
@@ -135,7 +135,7 @@ Expected: FAIL to build.
 ```swift
 final class DailyPlanDraft: ObservableObject {
     @Published private(set) var plan: DailyPlan
-    private let seededPlan: DailyPlan
+    private var seededPlan: DailyPlan
 
     init(seedFrom manager: DailyPlanManager) {
         plan = manager.plan
@@ -147,6 +147,11 @@ final class DailyPlanDraft: ObservableObject {
     func commit(into manager: DailyPlanManager) {
         guard Calendar.current.isDate(plan.date, inSameDayAs: manager.plan.date) else { return }
         manager.applyDraft(plan)
+        // Re-sync both to the now-live state so `hasChanges` reads false right after a
+        // successful commit — without this, `plan` still differs from the pre-edit
+        // `seededPlan` and a just-committed draft would incorrectly still report changes.
+        plan = manager.plan
+        seededPlan = manager.plan
     }
 
     func addBlock(_ block: TimeBlock) { plan.addBlock(block) }
@@ -238,24 +243,50 @@ git commit -m "feat: add symmetric undo/redo to DailyPlanDraft mutations"
 - Modify: `W8ASec/DailyPlan/DailyPlannerView.swift`
 - Modify: `W8ASec/DailyPlan/TimeGridView.swift` (drop target and `+` button only in this task — popover is Task 5)
 - Modify: `W8ASec/DailyPlan/UnplacedReminderListView.swift`
+- Modify: `W8ASec/DailyPlan/DailyPlanWindowController.swift` (call-site fix only — see Step 4; Task 6 upgrades this file further)
+- Modify: `W8ASec/DailyPlan/DailyPlanOverlayWindowController.swift` (call-site fix only, `.unplannedDay` case — see Step 5; Task 7 touches this file again for the unrelated `.gap` case)
 
 **Interfaces:**
 - Consumes: `DailyPlanDraft` (Tasks 2-3).
-- Produces (used by Task 6): `DailyPlannerView(draft: DailyPlanDraft, calendarProviderFactory: CalendarProviderFactory, reminderProvider: ReminderProvider = EventKitReminderProvider(), defaultModeStore: CalendarDefaultModeStore = CalendarDefaultModeStore(), onCommit: @escaping () -> Void)` — `onCommit` fires after "Commit Plan" calls `draft.commit(into:)`, so the hosting window controller can close the window.
+- Produces (used by Tasks 6-7): `DailyPlannerView(draft: DailyPlanDraft, calendarProviderFactory: CalendarProviderFactory, reminderProvider: ReminderProvider = EventKitReminderProvider(), defaultModeStore: CalendarDefaultModeStore = CalendarDefaultModeStore(), onCommit: @escaping () -> Void)`. `DailyPlannerView` itself never touches `DailyPlanManager` — the "Commit Plan" button only ever calls `onCommit()`; every caller's `onCommit` closure is responsible for calling `draft.commit(into: manager)` itself. This keeps `DailyPlannerView` ignorant of which manager it's committing into, which matters because its two hosts (Task 6's window controller, and the overlay's `.unplannedDay` case fixed in Step 5 below) have different follow-up behavior after commit.
 
 - [ ] **Step 1: Replace `@ObservedObject var planManager: DailyPlanManager` with `@ObservedObject var draft: DailyPlanDraft` in all three views**, and `let defaultModeStore`/`let reminderProvider` params unchanged. In `TimeGridView`, replace every `planManager.plan`/`planManager.addBlock(...)` with `draft.plan`/`draft.addBlock(..., undoManager: undoManager)`, reading `undoManager` from `@Environment(\.undoManager) private var undoManager`. Same for the drop destination's `planManager.addBlock(block)` call. (The `+` button and the edit sheet itself move to Task 5 — for this task it's fine if the `+` button still opens the old sheet against `draft` instead of `planManager`, as a mechanical rename, since Task 5 replaces that sheet wholesale.)
 - [ ] **Step 2: In `UnplacedReminderListView`, replace `planManager` references with `draft`** (`placedIdentifiers` reads `draft.plan.blocks`).
-- [ ] **Step 3: In `DailyPlannerView`, replace the `planManager` property with `draft: DailyPlanDraft`, add `let onCommit: () -> Void`**, change `syncCalendarEvents()` to call `draft.syncCalendarEvents(events, defaultModeStore: defaultModeStore)`, and change the "Commit Plan" button's action to `draft.commit(into: /* see Task 6 */); onCommit()` (Task 6 supplies the manager reference via the window controller — for now, thread a `let planManager: DailyPlanManager` property through alongside `draft` so this compiles; Task 6 is the one that actually owns and constructs both).
-- [ ] **Step 4: Update `TimeBlockEditSheet`'s call sites inside `TimeGridView`** to call `draft.addBlock`/`draft.updateBlock`/`draft.removeBlock` (no undo manager yet — Task 5 adds it when it replaces the sheet with the popover).
-- [ ] **Step 5: Build the project to confirm it compiles.** (No new tests here — this task is a mechanical rewire; Task 1-3's tests already cover the underlying logic, and Task 8 covers the integrated behavior end-to-end.)
+- [ ] **Step 3: In `DailyPlannerView`, replace the `planManager` property with `draft: DailyPlanDraft`, add `let onCommit: () -> Void`**, change `syncCalendarEvents()` to call `draft.syncCalendarEvents(events, defaultModeStore: defaultModeStore)`, and change the "Commit Plan" button's action to just `onCommit()` (per the Interfaces note above — `DailyPlannerView` does not call `draft.commit` itself).
+- [ ] **Step 4: Fix `DailyPlanWindowController.show()`'s now-broken call site** (it still passes the old `DailyPlannerView(planManager:calendarProviderFactory:)` signature). Replace it with:
+  ```swift
+  let draft = DailyPlanDraft(seedFrom: planManager)
+  let plannerView = DailyPlannerView(
+      draft: draft,
+      calendarProviderFactory: calendarProviderFactory,
+      onCommit: { draft.commit(into: self.planManager) }
+  )
+  ```
+  This is intentionally minimal — no discard-confirmation yet, the draft is a local rather than stored on `self`, and nothing closes the window after commit. Task 6 replaces this whole block with the real version (stored draft, `windowShouldClose`, close-on-commit). Don't build out Task 6's behavior here.
+- [ ] **Step 5: Fix `DailyPlanOverlayWindowController.makeContentView(for:)`'s `.unplannedDay` case the same way — this is its final form, nothing upgrades it later except Task 7's unrelated undo-manager-environment addition:**
+  ```swift
+  case .unplannedDay:
+      let draft = DailyPlanDraft(seedFrom: planManager)
+      DailyPlannerView(
+          draft: draft,
+          calendarProviderFactory: calendarProviderFactory,
+          onCommit: { [weak self] in
+              guard let self else { return }
+              draft.commit(into: self.planManager)
+          }
+      )
+  ```
+  No window to close here — per the spec, this overlay has no chrome and committing is its only exit; the existing `AppDelegate.planChangeSubscription` (on `planManager.$plan`) already re-evaluates the scheduler once `commit(into:)` writes to `planManager`, which is what makes the overlay transition away from `.unplannedDay` on its own.
+- [ ] **Step 6: Update `TimeBlockEditSheet`'s call sites inside `TimeGridView`** to call `draft.addBlock`/`draft.updateBlock`/`draft.removeBlock`, passing `undoManager: undoManager` (the same environment value Step 1 reads) to each — these methods have no default for that parameter, so every call site must supply it even though Task 5 deletes this whole sheet and its call sites shortly after.
+- [ ] **Step 7: Build the project to confirm it compiles.** (No new tests here — this task is a mechanical rewire; Task 1-3's tests already cover the underlying logic, and Task 8 covers the integrated behavior end-to-end.)
 
 Run: `xcodebuild build -scheme W8ASec -destination 'platform=macOS'`
 Expected: BUILD SUCCEEDED
 
-- [ ] **Step 6: Commit.**
+- [ ] **Step 8: Commit.**
 
 ```bash
-git add W8ASec/DailyPlan/DailyPlannerView.swift W8ASec/DailyPlan/TimeGridView.swift W8ASec/DailyPlan/UnplacedReminderListView.swift
+git add W8ASec/DailyPlan/DailyPlannerView.swift W8ASec/DailyPlan/TimeGridView.swift W8ASec/DailyPlan/UnplacedReminderListView.swift W8ASec/DailyPlan/DailyPlanWindowController.swift W8ASec/DailyPlan/DailyPlanOverlayWindowController.swift
 git commit -m "refactor: planner views edit a DailyPlanDraft instead of the live DailyPlanManager"
 ```
 
@@ -360,15 +391,16 @@ git commit -m "feat: replace block-edit sheet with a live-editing popover, sessi
 
 **Files:**
 - Modify: `W8ASec/DailyPlan/DailyPlanWindowController.swift`
-- Modify: `W8ASec/DailyPlan/DailyPlannerView.swift` (finish wiring the `planManager` reference from Task 4, Step 3)
 
 **Interfaces:**
-- Consumes: `DailyPlanDraft` (Task 2), `DailyPlannerView(draft:calendarProviderFactory:reminderProvider:defaultModeStore:onCommit:)` (Task 4).
+- Consumes: `DailyPlanDraft` (Task 2), `DailyPlannerView(draft:calendarProviderFactory:reminderProvider:defaultModeStore:onCommit:)` (Task 4) — `DailyPlannerView` itself is unchanged by this task.
 - Produces (used by Task 7):
   - `init(planManager: DailyPlanManager, calendarProviderFactory: CalendarProviderFactory, onClosed: (() -> Void)? = nil)`
   - `func show(asChildOf parent: NSWindow? = nil)` (replaces `show()`; existing no-arg call sites keep compiling via the default)
 
-- [ ] **Step 1: Add `onClosed: (() -> Void)?` and build a `DailyPlanDraft` per `show()` call.** `show(asChildOf parent: NSWindow? = nil)`: if `window == nil`, create `let draft = DailyPlanDraft(seedFrom: planManager)`, build `DailyPlannerView(draft: draft, calendarProviderFactory: calendarProviderFactory, onCommit: { [weak self] in self?.window?.close() })`, store `draft` on `self` (new `private var draft: DailyPlanDraft?`) so `windowShouldClose` can read `draft.hasChanges`. Keep the existing window construction (title "Edit Today's Plan", styleMask, frame) unchanged.
+This task upgrades Task 4 Step 4's minimal `show()` body (a local, un-stored draft; no discard-confirmation; nothing closes the window after commit) to the real version.
+
+- [ ] **Step 1: Add `onClosed: (() -> Void)?` and store the draft on `self`.** Add `private var draft: DailyPlanDraft?`. In `show(asChildOf parent: NSWindow? = nil)`, replace Task 4 Step 4's local `let draft = DailyPlanDraft(seedFrom: planManager)` with `self.draft = DailyPlanDraft(seedFrom: planManager)`, and change the `onCommit` closure passed to `DailyPlannerView` to `{ [weak self] in guard let self else { return }; self.draft?.commit(into: self.planManager); self.window?.close() }`. Keep the existing window construction (title "Edit Today's Plan", styleMask, frame) unchanged.
 - [ ] **Step 2: After `makeKeyAndOrderFront`, if `parent` is non-nil, call `parent.addChildWindow(window, ordered: .above)`.**
 - [ ] **Step 3: Implement `windowShouldClose(_:) -> Bool` in the `NSWindowDelegate` extension:**
   ```swift
@@ -387,17 +419,16 @@ git commit -m "feat: replace block-edit sheet with a live-editing popover, sessi
   }
   ```
 - [ ] **Step 4: In `windowWillClose`, before nilling `window`, detach from any parent and clear the draft:** `window?.parent?.removeChildWindow(window!)`, then `draft = nil`, then `onClosed?()`, then existing `window = nil`.
-- [ ] **Step 5: Finish Task 4 Step 3's stub in `DailyPlannerView`** — remove the temporary `planManager` passthrough; the "Commit Plan" button now only needs `draft.commit(into:)` called from inside `DailyPlanWindowController` (move the actual `commit(into:)` call out of the button and into `onCommit`'s caller)... **concretely:** `DailyPlannerView`'s button action becomes just `onCommit()`; `DailyPlanWindowController` passes `onCommit: { [weak self] in self?.draft?.commit(into: self!.planManager); self?.window?.close() }`. Delete the `planManager` property added to `DailyPlannerView` in Task 4 — it's no longer needed there.
-- [ ] **Step 6: Build.**
+- [ ] **Step 5: Build.**
 
 Run: `xcodebuild build -scheme W8ASec -destination 'platform=macOS'`
 Expected: BUILD SUCCEEDED
 
-- [ ] **Step 7: Manually verify (per Review Focus):** open "Edit Today's Plan" from the menu bar, close it with no edits (no alert), reopen, make an edit, close via the red button (Save/Don't Save/Cancel alert appears), choose each option once and confirm the live plan does/doesn't reflect the edit accordingly.
-- [ ] **Step 8: Commit.**
+- [ ] **Step 6: Manually verify (per Review Focus):** open "Edit Today's Plan" from the menu bar, close it with no edits (no alert), reopen, make an edit, close via the red button (Save/Don't Save/Cancel alert appears), choose each option once and confirm the live plan does/doesn't reflect the edit accordingly.
+- [ ] **Step 7: Commit.**
 
 ```bash
-git add W8ASec/DailyPlan/DailyPlanWindowController.swift W8ASec/DailyPlan/DailyPlannerView.swift
+git add W8ASec/DailyPlan/DailyPlanWindowController.swift
 git commit -m "feat: DailyPlanWindowController owns the draft and confirms discard on close"
 ```
 
@@ -410,6 +441,7 @@ git commit -m "feat: DailyPlanWindowController owns the draft and confirms disca
 - Modify: `W8ASec/DailyPlan/DailyPlanOverlayWindowController.swift`
 - Modify: `W8ASec/BreakOverlay/FullScreenOverlayWindowController.swift`
 - Modify: `W8ASec/AppDelegate.swift`
+- Modify: `W8ASec/DailyPlan/Models/DailyPlanManager.swift` (final removal of `nextBlockStart(after:)` — see Step 6)
 
 **Interfaces:**
 - Consumes: `DailyPlanWindowController.show(asChildOf:)`/`onClosed` (Task 6).
@@ -450,19 +482,19 @@ git commit -m "feat: DailyPlanWindowController owns the draft and confirms disca
   }
   ```
 - [ ] **Step 4: In `makeContentView(for:)`'s `.gap` case, replace the `GapFillerOverlayView(...)` construction** with `GapFillerOverlayView(onOpenPlanner: { [weak self] in self?.openPlannerForGap() })`.
-- [ ] **Step 4a: Guarantee `@Environment(\.undoManager)` is non-nil for the `.unplannedDay` case**, which is the one remaining place `DailyPlannerView` is hosted directly inside the borderless overlay window rather than an ordinary `NSWindow` (the spec flags this window type as the one that may not vend a default `UndoManager`). In the `.unplannedDay` branch, wrap the view: `DailyPlannerView(...).environment(\.undoManager, UndoManager())` — constructing one explicitly removes the risk rather than discovering it at Task 8's manual pass.
-- [ ] **Step 5: Delete `markFreeTime()`, `freeTimeEnd(from:)`, and the `onPlanChanged: (() -> Void)?` property from `DailyPlanOverlayWindowController`** — all now dead (nothing calls `onPlanChanged` anymore; `AppDelegate`'s `planChangeSubscription` on `planManager.$plan` already re-evaluates the scheduler after `applyDraft` fires it).
-- [ ] **Step 6: In `AppDelegate.setupDailyPlan()`, delete the `overlayController.onPlanChanged = { ... }` block** (Task 7 Step 5 removed the property it assigns to).
-- [ ] **Step 7: Build.**
+- [ ] **Step 5: Guarantee `@Environment(\.undoManager)` is non-nil for the `.unplannedDay` case**, which is the one remaining place `DailyPlannerView` is hosted directly inside the borderless overlay window rather than an ordinary `NSWindow` (the spec flags this window type as the one that may not vend a default `UndoManager`). Task 4 Step 5 already built this case's `DailyPlannerView(...)` call — just wrap its result: `DailyPlannerView(...).environment(\.undoManager, UndoManager())`. Constructing one explicitly removes the risk rather than discovering it at Task 8's manual pass.
+- [ ] **Step 6: Delete `markFreeTime()`, `freeTimeEnd(from:)`, and the `onPlanChanged: (() -> Void)?` property from `DailyPlanOverlayWindowController`** — all now dead (nothing calls `onPlanChanged` anymore; `AppDelegate`'s `planChangeSubscription` on `planManager.$plan` already re-evaluates the scheduler after `applyDraft` fires it). `freeTimeEnd(from:)` was `nextBlockStart(after:)`'s only caller (added back in Task 1) — now delete `DailyPlanManager.nextBlockStart(after:)` too, in `DailyPlanManager.swift`.
+- [ ] **Step 7: In `AppDelegate.setupDailyPlan()`, delete the `overlayController.onPlanChanged = { ... }` block** (Step 6 removed the property it assigns to).
+- [ ] **Step 8: Build.**
 
 Run: `xcodebuild build -scheme W8ASec -destination 'platform=macOS'`
 Expected: BUILD SUCCEEDED
 
-- [ ] **Step 8: Manually verify (per Review Focus):** force a `.gap` status (e.g. commit an empty plan for "now"), confirm the overlay shows "Open Planner" only; click it, confirm an ordinary titled window opens on top of the still-visible full-screen overlay; close it with "Don't Save", confirm the overlay is still intact and clicking "Open Planner" again works cleanly a second time.
-- [ ] **Step 9: Commit.**
+- [ ] **Step 9: Manually verify (per Review Focus):** force a `.gap` status (e.g. commit an empty plan for "now"), confirm the overlay shows "Open Planner" only; click it, confirm an ordinary titled window opens on top of the still-visible full-screen overlay; close it with "Don't Save", confirm the overlay is still intact and clicking "Open Planner" again works cleanly a second time.
+- [ ] **Step 10: Commit.**
 
 ```bash
-git add W8ASec/DailyPlan/GapFillerOverlayView.swift W8ASec/DailyPlan/DailyPlanOverlayWindowController.swift W8ASec/BreakOverlay/FullScreenOverlayWindowController.swift W8ASec/AppDelegate.swift
+git add W8ASec/DailyPlan/GapFillerOverlayView.swift W8ASec/DailyPlan/DailyPlanOverlayWindowController.swift W8ASec/BreakOverlay/FullScreenOverlayWindowController.swift W8ASec/AppDelegate.swift W8ASec/DailyPlan/Models/DailyPlanManager.swift
 git commit -m "feat: gap-filler opens the real planner as a child window instead of writing to the live plan"
 ```
 

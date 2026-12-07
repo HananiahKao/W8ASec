@@ -3,7 +3,7 @@ import SwiftUI
 /// Pane B of the daily planner: reminders due this week that haven't yet been placed onto the
 /// grid (dragged into a `TimeBlock`). Each row is draggable as a `ScheduleItemTransfer`.
 struct UnplacedReminderListView: View {
-    @ObservedObject var planManager: DailyPlanManager
+    @ObservedObject var draft: DailyPlanDraft
     let reminderProvider: ReminderProvider
     let defaultModeStore: CalendarDefaultModeStore
 
@@ -17,7 +17,7 @@ struct UnplacedReminderListView: View {
     @State private var loadError: String?
 
     private var placedIdentifiers: Set<String> {
-        Set(planManager.plan.blocks.compactMap(\.sourceItemIdentifier))
+        Set(draft.plan.blocks.compactMap(\.sourceItemIdentifier))
     }
 
     private var unplacedReminders: [ScheduleItem] {

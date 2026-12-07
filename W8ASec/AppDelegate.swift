@@ -70,10 +70,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        overlayController.onPlanChanged = { [weak scheduler] in
-            scheduler?.evaluateNow()
-        }
-
         googleOAuthClient = oauthClient
         calendarProviderFactory = providerFactory
         dailyPlanManager = planManager
@@ -81,9 +77,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         dailyPlanOverlayWindowController = overlayController
         dailyPlanWindowController = editWindowController
 
-        // Edits made from the non-forced "Edit Today's Plan" window (or the forced overlay's
-        // "Commit Plan") don't go through `onPlanChanged`, so re-evaluate on every plan change
-        // instead of waiting up to the scheduler's ~20s tick. `@Published` publishes from
+        // Edits made from the non-forced "Edit Today's Plan" window, the forced overlay's
+        // "Commit Plan", or the gap-filler's "Open Planner" child window all land on `planManager`
+        // the same way (`applyDraft`), so re-evaluate on every plan change instead of waiting up
+        // to the scheduler's ~20s tick. `@Published` publishes from
         // `willSet`, so `planManager.plan` itself hasn't been updated yet inside the sink;
         // hop to the next run loop turn before calling `evaluateNow()` so it reads current state.
         planChangeSubscription = planManager.$plan.dropFirst().sink { [weak self] _ in
