@@ -21,6 +21,20 @@ struct BreakCustomizationSettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
         .ignoresSafeArea()
+        .navigationTitle("Customize Break Overlay")
+        .toolbar {
+            // The floating panel already has its own "Done" button, but `.ignoresSafeArea()`
+            // plus a full-screen preview sized for a real display can push it out of the actual
+            // settings window's visible bounds — an explicit toolbar button is guaranteed to
+            // render in the window's title bar regardless of what the preview content does.
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    dismiss()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+            }
+        }
     }
 }
 

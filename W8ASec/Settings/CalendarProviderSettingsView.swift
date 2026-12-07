@@ -35,6 +35,8 @@ struct CalendarProviderSettingsView: View {
         _isGoogleConnected = State(initialValue: client.isConnected)
     }
 
+    @Environment(\.dismiss) private var dismiss
+
     private var isGoogleConfigured: Bool {
         googleOAuthClient.isConfigured
     }
@@ -112,6 +114,19 @@ struct CalendarProviderSettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
+        .navigationTitle("Calendar & Defaults")
+        .toolbar {
+            // `NavigationStack` on macOS doesn't reliably render its own back affordance in a
+            // plain titled settings window — there's no sidebar/column for it to appear in the
+            // way it does in a split-view app. An explicit button guarantees one exists.
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    dismiss()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+            }
+        }
         .task(id: activeProviderID) {
             await loadCalendars(for: activeProviderID)
         }

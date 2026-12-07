@@ -118,6 +118,13 @@ struct TimeGridView: View {
                         ForEach(draft.plan.blocks) { block in
                             blockRectangle(for: block)
                         }
+
+                        // `.allowsHitTesting(false)` matters here same as it did for the drop
+                        // target and highlight above: this ZStack already lost tap/drag
+                        // recognition twice before to a sibling that captured hit-testing for
+                        // everything underneath it.
+                        currentTimeMarker
+                            .allowsHitTesting(false)
                     }
                     .frame(height: contentHeight)
                     // Reports the scrollable content's own frame — always the full day, independent
@@ -166,6 +173,21 @@ struct TimeGridView: View {
         var updated = draft.plan
         updated.updateBlock(finalEditedBlock)
         draft.setPlanUndoably(updated, undoManager: undoManager)
+    }
+
+    /// A thin red line at the current time, refreshed every minute. The grid always shows today
+    /// (`draft.plan.date`, reset to a fresh empty plan at midnight by
+    /// `DailyPlanManager.reloadIfNewDay`), so "now" is always somewhere in this view whenever the
+    /// current moment falls within a 24-hour day — i.e. always, barring clock weirdness.
+    private var currentTimeMarker: some View {
+        TimelineView(.everyMinute) { context in
+            let fraction = max(0, min(1, TimeGridMath.yFraction(for: context.date, dayStart: dayStart)))
+            Rectangle()
+                .fill(Color.red)
+                .frame(maxWidth: .infinity)
+                .frame(height: 2)
+                .offset(y: fraction * contentHeight)
+        }
     }
 
     private func blockRectangle(for block: TimeBlock) -> some View {
