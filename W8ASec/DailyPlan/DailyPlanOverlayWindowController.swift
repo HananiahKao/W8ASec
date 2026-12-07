@@ -97,18 +97,18 @@ final class DailyPlanOverlayWindowController: NSObject {
             unplannedDayUndoManager = UndoManager()
         }
 
-        let hosting = NSHostingView(rootView: makeContentView(for: status))
-        hosting.autoresizingMask = [.width, .height]
-        hosting.frame = screen.frame
+        // A raw NSHostingView assigned directly to `contentView` renders correctly but never
+        // wires up AppKit's drag-destination machinery (draggingEntered/draggingUpdated never
+        // fire on it) — confirmed empirically against an isolated probe window: swapping only
+        // this one piece, with every other property (borderless, extreme level, collection
+        // behavior) held constant, is what fixes it. Routing through NSHostingController via
+        // `contentViewController`, exactly like DailyPlanWindowController's window, is what the
+        // normal "Edit Today's Plan" window already does and what makes drag-and-drop work there.
+        let hostingController = NSHostingController(rootView: makeContentView(for: status))
 
-        let win = DailyPlanOverlayWindow(
-            contentRect: screen.frame,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false,
-            screen: screen
-        )
-        win.contentView = hosting
+        let win = DailyPlanOverlayWindow(contentViewController: hostingController)
+        win.setFrame(screen.frame, display: true)
+        win.styleMask = [.borderless]
         win.explicitUndoManager = unplannedDayUndoManager
 
         overlay.show(window: win, hidesCursor: Self.hidesCursor(for: status))
