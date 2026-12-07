@@ -5,6 +5,8 @@ final class BreakOverlayWindowController: NSObject {
     private let overlay = FullScreenOverlayWindowController()
     private var keyboardHandler: KeyboardHandler?
 
+    var isShowing: Bool { overlay.isShowing }
+
     func show() {
         guard !overlay.isShowing, let screen = NSScreen.main else { return }
 

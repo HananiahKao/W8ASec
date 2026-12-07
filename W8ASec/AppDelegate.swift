@@ -156,6 +156,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// Cmd+Q, the Quit menu item, and any other request that routes through the standard
+    /// termination sequence (AppleScript `quit`, `System Events`, a Dock right-click Quit) all
+    /// end up here, regardless of which of those triggered it — this is the one place that
+    /// actually stops a casual "quit to get out of the block" attempt. It does NOT and cannot
+    /// stop Force Quit (Activity Monitor, `kill`): that sends SIGKILL, which bypasses the
+    /// application layer entirely at the OS level, and that's deliberate — it stays the
+    /// always-available last resort regardless of what this method returns.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        isEnforcingBlock ? .terminateCancel : .terminateNow
+    }
+
+    /// Only the states that are actively shielding the screen right now — not "the app is
+    /// running" in general, and not `.gap`/`.unplannedDay`, which don't restrict using other
+    /// apps. Quitting to skip past a plan you haven't committed yet, or during a gap, is a
+    /// separate question from quitting to escape an active block; this only covers the latter.
+    private var isEnforcingBlock: Bool {
+        if let status = dailyPlanScheduler?.status, case .blocking = status {
+            return true
+        }
+        if UserDefaults.standard.bool(forKey: "forceBreakEnabled") && breakOverlayWindowController?.isShowing == true {
+            return true
+        }
+        return false
+    }
+
     deinit {
         if let observer = sleepObserver {
             NotificationCenter.default.removeObserver(observer)
