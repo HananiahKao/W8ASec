@@ -45,86 +45,95 @@ struct TimeGridView: View {
         // `.onAppear`, so it always closes over this render's live `@State`/`@Environment`
         // values rather than whatever they were the first time the view appeared.
         editFlusher.flush = { closeEditSession() }
-        return VStack(spacing: 0) {
-            HStack {
-                Text("Today")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    let newBlock = TimeBlock(
-                        id: UUID(),
-                        title: "Free Time",
-                        startTime: Date(),
-                        endTime: Date().addingTimeInterval(3600),
-                        mode: .allowed,
-                        sourceItemIdentifier: nil,
-                        sourceKind: .none,
-                        sourceCalendarIdentifier: nil
-                    )
-                    draft.addBlock(newBlock, undoManager: undoManager)
-                    startEditing(newBlock)
-                } label: {
-                    Image(systemName: "plus")
+        return ScrollViewReader { scrollProxy in
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Today")
+                        .font(.headline)
+                    Spacer()
+                    Button {
+                        let newBlock = TimeBlock(
+                            id: UUID(),
+                            title: "Free Time",
+                            startTime: Date(),
+                            endTime: Date().addingTimeInterval(3600),
+                            mode: .allowed,
+                            sourceItemIdentifier: nil,
+                            sourceKind: .none,
+                            sourceCalendarIdentifier: nil
+                        )
+                        draft.addBlock(newBlock, undoManager: undoManager)
+                        startEditing(newBlock)
+                        // Without this, a block added somewhere the grid isn't currently
+                        // scrolled to (its popover opens anchored to a view that's off-screen)
+                        // looked like nothing had happened at all.
+                        withAnimation {
+                            scrollProxy.scrollTo(Calendar.current.component(.hour, from: newBlock.startTime), anchor: .center)
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .help("Add a manual Free Time block")
                 }
-                .help("Add a manual Free Time block")
-            }
-            .padding(.horizontal)
-            .padding(.top)
+                .padding(.horizontal)
+                .padding(.top)
 
-            ScrollView {
-                ZStack(alignment: .topLeading) {
-                    // This background-only layer (not the ZStack that also contains the block
-                    // buttons below) is what reports `contentFrame` for drag targeting and shows
-                    // the hover highlight — attaching either to a container that also holds
-                    // interactive children can capture click/drag gesture recognition for
-                    // everything inside it on macOS, which is why both tapping a block to edit it
-                    // and dragging a reminder onto the grid once stopped working together.
-                    VStack(spacing: 0) {
-                        ForEach(Self.hours, id: \.self) { hour in
-                            HStack {
-                                Text(hourLabel(hour))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 48, alignment: .trailing)
-                                Divider()
+                ScrollView {
+                    ZStack(alignment: .topLeading) {
+                        // This background-only layer (not the ZStack that also contains the block
+                        // buttons below) is what reports `contentFrame` for drag targeting and shows
+                        // the hover highlight — attaching either to a container that also holds
+                        // interactive children can capture click/drag gesture recognition for
+                        // everything inside it on macOS, which is why both tapping a block to edit it
+                        // and dragging a reminder onto the grid once stopped working together.
+                        VStack(spacing: 0) {
+                            ForEach(Self.hours, id: \.self) { hour in
+                                HStack {
+                                    Text(hourLabel(hour))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 48, alignment: .trailing)
+                                    Divider()
+                                }
+                                .frame(height: Self.hourHeight, alignment: .top)
+                                .id(hour)
                             }
-                            .frame(height: Self.hourHeight, alignment: .top)
+                        }
+                        // `maxWidth: .infinity` matters here: without it this VStack sizes to its
+                        // intrinsic content (the hour-label column), so the drop target below only
+                        // covered that narrow gutter on the left — dropping anywhere over the block
+                        // area to the right (where blocks actually render) silently missed.
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: contentHeight)
+                        .contentShape(Rectangle())
+                        // Highlights while a reminder is being gesture-dragged over this grid — the
+                        // one piece of visual feedback a `DragGesture` doesn't give you for free the
+                        // way the system's own drag cursor badge used to (back when native
+                        // drag-and-drop still worked at this window's level).
+                        .background(
+                            (dragState.draggingItem != nil && dragState.isOverGrid)
+                                ? Color.accentColor.opacity(0.08) : Color.clear
+                        )
+
+                        ForEach(draft.plan.blocks) { block in
+                            blockRectangle(for: block)
                         }
                     }
-                    // `maxWidth: .infinity` matters here: without it this VStack sizes to its
-                    // intrinsic content (the hour-label column), so the drop target below only
-                    // covered that narrow gutter on the left — dropping anywhere over the block
-                    // area to the right (where blocks actually render) silently missed.
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: contentHeight)
-                    .contentShape(Rectangle())
-                    // Highlights while a reminder is being gesture-dragged over this grid — the
-                    // one piece of visual feedback a `DragGesture` doesn't give you for free the
-                    // way the system's own drag cursor badge used to (back when native
-                    // drag-and-drop still worked at this window's level).
-                    .background(
-                        (dragState.draggingItem != nil && dragState.isOverGrid)
-                            ? Color.accentColor.opacity(0.08) : Color.clear
-                    )
-
-                    ForEach(draft.plan.blocks) { block in
-                        blockRectangle(for: block)
+                    // Reports the scrollable content's own frame — always the full day, independent
+                    // of scroll position — used only to compute which hour a drop point falls at.
+                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { newFrame in
+                        dragState.contentFrame = newFrame
                     }
                 }
-                .frame(height: contentHeight)
-                // Reports the scrollable content's own frame — always the full day, independent
-                // of scroll position — used only to compute which hour a drop point falls at.
+                // Reports the ScrollView's visible viewport, separately from the content above:
+                // the content is 24 hours tall and extends past the viewport in both directions
+                // depending on scroll position, so a reminder released over the header, the
+                // calendar-error banner, or the Commit Plan bar below would otherwise also read as
+                // "over the grid."
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { newFrame in
-                    dragState.contentFrame = newFrame
+                    dragState.viewportFrame = newFrame
                 }
-            }
-            // Reports the ScrollView's visible viewport, separately from the content above:
-            // the content is 24 hours tall and extends past the viewport in both directions
-            // depending on scroll position, so a reminder released over the header, the
-            // calendar-error banner, or the Commit Plan bar below would otherwise also read as
-            // "over the grid."
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { newFrame in
-                dragState.viewportFrame = newFrame
             }
         }
     }
@@ -197,7 +206,8 @@ struct TimeGridView: View {
                     onDelete: {
                         draft.removeBlock(id: block.id, undoManager: undoManager)
                         editingBlockID = nil; editedBlock = nil
-                    }
+                    },
+                    onDone: { closeEditSession() }
                 )
             }
         }
