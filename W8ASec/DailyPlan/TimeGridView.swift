@@ -67,9 +67,7 @@ struct TimeGridView: View {
                         // Without this, a block added somewhere the grid isn't currently
                         // scrolled to (its popover opens anchored to a view that's off-screen)
                         // looked like nothing had happened at all.
-                        withAnimation {
-                            scrollProxy.scrollTo(Calendar.current.component(.hour, from: newBlock.startTime), anchor: .center)
-                        }
+                        scrollToHour(of: newBlock.startTime, proxy: scrollProxy, animated: true)
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -142,6 +140,21 @@ struct TimeGridView: View {
                     dragState.viewportFrame = newFrame
                 }
             }
+            // Lands on "now" instead of the top of the day every time the planner opens —
+            // matches what the current-time marker shows, instead of making the user scroll to
+            // find it themselves on every single open.
+            .onAppear {
+                scrollToHour(of: Date(), proxy: scrollProxy, animated: false)
+            }
+        }
+    }
+
+    private func scrollToHour(of date: Date, proxy: ScrollViewProxy, animated: Bool) {
+        let hour = Calendar.current.component(.hour, from: date)
+        if animated {
+            withAnimation { proxy.scrollTo(hour, anchor: .center) }
+        } else {
+            proxy.scrollTo(hour, anchor: .center)
         }
     }
 
