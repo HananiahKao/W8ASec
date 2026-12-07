@@ -13,14 +13,16 @@ final class PopoverEditFlusher {
 /// Pane A of the daily planner: a 24-hour grid for today. Calendar-event blocks and any
 /// previously placed manual blocks render as rectangles positioned via `TimeGridMath.yFraction`
 /// (they get there because `DailyPlannerView` already synced them into `draft` — this view
-/// doesn't fetch events itself). Dropping a reminder from Pane B onto an hour row creates a new
-/// block via `TimeBlockFactory`. Tapping any block opens a live-editing popover
-/// (`TimeBlockEditPopover`); a `+` button adds a manual Free Time block and opens the same
-/// popover on it immediately.
+/// doesn't fetch events itself). Reports its own frame into `dragState` so `DailyPlannerView` can
+/// tell whether a reminder being gesture-dragged from Pane B ended up over this grid, and at what
+/// row — the actual block creation happens there, not here (see `PlannerDragState`'s doc comment
+/// for why this isn't SwiftUI's native `.draggable`/`.dropDestination`). Tapping any block opens a
+/// live-editing popover (`TimeBlockEditPopover`); a `+` button adds a manual Free Time block and
+/// opens the same popover on it immediately.
 struct TimeGridView: View {
     @ObservedObject var draft: DailyPlanDraft
-    let defaultModeStore: CalendarDefaultModeStore
     let editFlusher: PopoverEditFlusher
+    @ObservedObject var dragState: PlannerDragState
 
     @Environment(\.undoManager) private var undoManager
 
@@ -71,12 +73,12 @@ struct TimeGridView: View {
 
             ScrollView {
                 ZStack(alignment: .topLeading) {
-                    // The drop target lives on this background layer only, not on the ZStack
-                    // that also contains the block buttons below — a dropDestination attached to
-                    // a container that also holds interactive children can capture click/drag
-                    // gesture recognition for everything inside it on macOS, which is why both
-                    // tapping a block to edit it and dragging a reminder onto the grid stopped
-                    // working. Scoping it to this background-only view fixes both.
+                    // This background-only layer (not the ZStack that also contains the block
+                    // buttons below) is what reports `contentFrame` for drag targeting and shows
+                    // the hover highlight — attaching either to a container that also holds
+                    // interactive children can capture click/drag gesture recognition for
+                    // everything inside it on macOS, which is why both tapping a block to edit it
+                    // and dragging a reminder onto the grid once stopped working together.
                     VStack(spacing: 0) {
                         ForEach(Self.hours, id: \.self) { hour in
                             HStack {
@@ -96,24 +98,33 @@ struct TimeGridView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: contentHeight)
                     .contentShape(Rectangle())
-                    .dropDestination(for: ScheduleItemTransfer.self) { items, location in
-                        guard let transfer = items.first, let item = transfer.scheduleItem else { return false }
-                        let fraction = max(0, min(1, location.y / contentHeight))
-                        let block = TimeBlockFactory.makeBlock(
-                            from: item,
-                            droppedAtYFraction: fraction,
-                            dayStart: dayStart,
-                            defaultModeStore: defaultModeStore
-                        )
-                        draft.addBlock(block, undoManager: undoManager)
-                        return true
-                    }
+                    // Highlights while a reminder is being gesture-dragged over this grid — the
+                    // one piece of visual feedback a `DragGesture` doesn't give you for free the
+                    // way the system's own drag cursor badge used to (back when native
+                    // drag-and-drop still worked at this window's level).
+                    .background(
+                        (dragState.draggingItem != nil && dragState.isOverGrid)
+                            ? Color.accentColor.opacity(0.08) : Color.clear
+                    )
 
                     ForEach(draft.plan.blocks) { block in
                         blockRectangle(for: block)
                     }
                 }
                 .frame(height: contentHeight)
+                // Reports the scrollable content's own frame — always the full day, independent
+                // of scroll position — used only to compute which hour a drop point falls at.
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { newFrame in
+                    dragState.contentFrame = newFrame
+                }
+            }
+            // Reports the ScrollView's visible viewport, separately from the content above:
+            // the content is 24 hours tall and extends past the viewport in both directions
+            // depending on scroll position, so a reminder released over the header, the
+            // calendar-error banner, or the Commit Plan bar below would otherwise also read as
+            // "over the grid."
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { newFrame in
+                dragState.viewportFrame = newFrame
             }
         }
     }

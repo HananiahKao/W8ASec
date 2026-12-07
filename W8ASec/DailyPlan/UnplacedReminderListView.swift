@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// Pane B of the daily planner: reminders due this week that haven't yet been placed onto the
-/// grid (dragged into a `TimeBlock`). Each row is draggable as a `ScheduleItemTransfer`.
+/// grid (dragged into a `TimeBlock`). Each row reports its drag via `dragState` (see
+/// `PlannerDragState`'s doc comment for why this is a plain `DragGesture` rather than SwiftUI's
+/// native `.draggable`); `onDrop` fires once, when the drag ends over the grid.
 struct UnplacedReminderListView: View {
     @ObservedObject var draft: DailyPlanDraft
     let reminderProvider: ReminderProvider
     let defaultModeStore: CalendarDefaultModeStore
+    @ObservedObject var dragState: PlannerDragState
+    let onDrop: (ScheduleItem) -> Void
 
     @State private var reminders: [ScheduleItem] = []
     /// Set when Reminders access isn't granted. Access is only requested from an explicit button
@@ -50,19 +54,31 @@ struct UnplacedReminderListView: View {
                                 .padding(.horizontal, 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
-                                .draggable(ScheduleItemTransfer(item)) {
-                                    // Matches `blockRectangle`'s own styling so the preview looks
-                                    // like the block it's about to become, in the mode it'll
-                                    // actually be dropped with.
-                                    let mode = defaultModeStore.defaultMode(for: item.calendarIdentifier)
-                                    Text(item.title)
-                                        .font(.caption)
-                                        .lineLimit(1)
-                                        .padding(4)
-                                        .frame(width: 160, alignment: .leading)
-                                        .background(mode.color.opacity(0.3))
-                                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(mode.color, lineWidth: 1))
+                                .opacity(dragState.draggingItem?.id == item.id ? 0.3 : 1)
+                                // If this row disappears mid-drag (reminders reload while the
+                                // user is dragging one of them), SwiftUI cancels the gesture
+                                // without ever calling `.onEnded` — nothing would otherwise clear
+                                // `dragState`, leaving the floating preview on screen and this
+                                // identity dimmed indefinitely.
+                                .onDisappear {
+                                    if dragState.draggingItem?.id == item.id {
+                                        dragState.draggingItem = nil
+                                    }
                                 }
+                                .gesture(
+                                    DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                                        .onChanged { value in
+                                            dragState.draggingItem = item
+                                            dragState.location = value.location
+                                        }
+                                        .onEnded { value in
+                                            dragState.location = value.location
+                                            if dragState.isOverGrid {
+                                                onDrop(item)
+                                            }
+                                            dragState.draggingItem = nil
+                                        }
+                                )
                             Divider()
                         }
                     }

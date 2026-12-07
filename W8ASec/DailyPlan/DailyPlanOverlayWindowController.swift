@@ -97,18 +97,29 @@ final class DailyPlanOverlayWindowController: NSObject {
             unplannedDayUndoManager = UndoManager()
         }
 
-        // A raw NSHostingView assigned directly to `contentView` renders correctly but never
-        // wires up AppKit's drag-destination machinery (draggingEntered/draggingUpdated never
-        // fire on it) — confirmed empirically against an isolated probe window: swapping only
-        // this one piece, with every other property (borderless, extreme level, collection
-        // behavior) held constant, is what fixes it. Routing through NSHostingController via
-        // `contentViewController`, exactly like DailyPlanWindowController's window, is what the
-        // normal "Edit Today's Plan" window already does and what makes drag-and-drop work there.
-        let hostingController = NSHostingController(rootView: makeContentView(for: status))
+        // A raw NSHostingView assigned directly to `contentView`, not NSHostingController, is
+        // deliberate: an earlier version of this comment claimed (wrongly) that this was the
+        // cause of reminder drag-and-drop not working in this window. It wasn't — isolated
+        // probing (varying one property at a time against a real test window) traced the actual
+        // cause to this window's level being above 500 (`CGWindowLevelForKey(.draggingWindow)`),
+        // which is where AppKit's own drag-session machinery lives; any window above that level
+        // never receives draggingEntered/draggingUpdated, regardless of how its content is
+        // hosted. Lowering this window's level to fix that would drop the shield below
+        // `.screenSaver` and other system UI, which isn't acceptable for a screen-blocking app —
+        // so the real fix (see `PlannerDragState`) is a plain `DragGesture` that never depends on
+        // this window's level at all. This window's construction is unrelated to that fix.
+        let hosting = NSHostingView(rootView: makeContentView(for: status))
+        hosting.autoresizingMask = [.width, .height]
+        hosting.frame = NSRect(origin: .zero, size: screen.frame.size)
 
-        let win = DailyPlanOverlayWindow(contentViewController: hostingController)
-        win.setFrame(screen.frame, display: true)
-        win.styleMask = [.borderless]
+        let win = DailyPlanOverlayWindow(
+            contentRect: screen.frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false,
+            screen: screen
+        )
+        win.contentView = hosting
         win.explicitUndoManager = unplannedDayUndoManager
 
         overlay.show(window: win, hidesCursor: Self.hidesCursor(for: status))

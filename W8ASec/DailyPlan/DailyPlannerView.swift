@@ -24,50 +24,107 @@ struct DailyPlannerView: View {
     @State private var needsCalendarAccess = false
     @State private var isRequestingAccess = false
 
+    @StateObject private var dragState = PlannerDragState()
+    /// This container's own origin in `.global` space, so `dragState.location` (also `.global`)
+    /// can be converted into a point `.position()` understands — that modifier places a view
+    /// relative to its own parent's local coordinate space, not the screen.
+    @State private var containerOrigin: CGPoint = .zero
+
+    @Environment(\.undoManager) private var undoManager
+
     var body: some View {
-        VStack(spacing: 0) {
-            if let calendarErrorMessage {
-                HStack(spacing: 8) {
-                    Text(calendarErrorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if needsCalendarAccess {
-                        Button(accessButtonTitle) {
-                            Task { await requestCalendarAccess() }
+        // `maxWidth`/`maxHeight: .infinity`: a defensive habit for a root view that might be
+        // hosted full-screen — costs nothing when the host sizes itself some other way (an
+        // explicit `autoresizingMask`, as the full-screen overlay's window does), and avoids ever
+        // depending on this view's own intrinsic size to fill a forced full-screen shield.
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                if let calendarErrorMessage {
+                    HStack(spacing: 8) {
+                        Text(calendarErrorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if needsCalendarAccess {
+                            Button(accessButtonTitle) {
+                                Task { await requestCalendarAccess() }
+                            }
+                            .controlSize(.small)
+                            .disabled(isRequestingAccess)
                         }
-                        .controlSize(.small)
-                        .disabled(isRequestingAccess)
                     }
+                    .padding(6)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.yellow.opacity(0.2))
                 }
-                .padding(6)
-                .frame(maxWidth: .infinity)
-                .background(Color.yellow.opacity(0.2))
-            }
 
-            HSplitView {
-                TimeGridView(draft: draft, defaultModeStore: defaultModeStore, editFlusher: editFlusher)
-                    .frame(minWidth: 320)
-                UnplacedReminderListView(draft: draft, reminderProvider: reminderProvider, defaultModeStore: defaultModeStore)
+                HSplitView {
+                    TimeGridView(draft: draft, editFlusher: editFlusher, dragState: dragState)
+                        .frame(minWidth: 320)
+                    UnplacedReminderListView(
+                        draft: draft,
+                        reminderProvider: reminderProvider,
+                        defaultModeStore: defaultModeStore,
+                        dragState: dragState,
+                        onDrop: handleReminderDrop
+                    )
                     .frame(minWidth: 220)
+                }
+
+                HStack {
+                    Spacer()
+                    Button("Commit Plan") {
+                        // Fold any still-open popover's live edits into `draft.plan` first — the
+                        // popover's own dismiss callback isn't guaranteed to have run yet, and
+                        // `onCommit()` reads `draft.plan` directly.
+                        editFlusher.flush()
+                        onCommit()
+                    }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Commit Plan (⌘↩)")
+                    .padding(8)
+                }
             }
 
-            HStack {
-                Spacer()
-                Button("Commit Plan") {
-                    // Fold any still-open popover's live edits into `draft.plan` first — the
-                    // popover's own dismiss callback isn't guaranteed to have run yet, and
-                    // `onCommit()` reads `draft.plan` directly.
-                    editFlusher.flush()
-                    onCommit()
-                }
-                .keyboardShortcut(.return, modifiers: .command)
-                .help("Commit Plan (⌘↩)")
-                .padding(8)
+            if let draggingItem = dragState.draggingItem {
+                reminderDragPreview(for: draggingItem)
+                    .position(
+                        x: dragState.location.x - containerOrigin.x,
+                        y: dragState.location.y - containerOrigin.y
+                    )
+                    .allowsHitTesting(false)
             }
         }
+        .onGeometryChange(for: CGPoint.self, of: { $0.frame(in: .global).origin }) { newOrigin in
+            containerOrigin = newOrigin
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
             await syncCalendarEvents()
         }
+    }
+
+    /// Mirrors `blockRectangle`'s own styling so the preview looks like the block it's about to
+    /// become, in the mode it'll actually be dropped with.
+    private func reminderDragPreview(for item: ScheduleItem) -> some View {
+        let mode = defaultModeStore.defaultMode(for: item.calendarIdentifier)
+        return Text(item.title)
+            .font(.caption)
+            .lineLimit(1)
+            .padding(4)
+            .frame(width: 160, alignment: .leading)
+            .background(mode.color.opacity(0.3))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(mode.color, lineWidth: 1))
+    }
+
+    private func handleReminderDrop(_ item: ScheduleItem) {
+        guard let fraction = dragState.yFractionInGrid else { return }
+        let block = TimeBlockFactory.makeBlock(
+            from: item,
+            droppedAtYFraction: fraction,
+            dayStart: draft.plan.date,
+            defaultModeStore: defaultModeStore
+        )
+        draft.addBlock(block, undoManager: undoManager)
     }
 
     /// Fetching never prompts: each provider's `fetchTodayEvents()` first checks the current
