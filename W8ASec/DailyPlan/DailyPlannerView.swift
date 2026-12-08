@@ -98,6 +98,16 @@ struct DailyPlannerView: View {
             containerOrigin = newOrigin
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Explicit opaque background, not left to whatever's behind this view: in the
+        // full-screen `.unplannedDay` overlay the host window paints pure black
+        // (`FullScreenOverlayWindowController`), and a raw `NSHostingView` doesn't paint an
+        // opaque fill of its own the way `NSHostingController`'s root view does — so without
+        // this, every default/secondary-colored label here (hour labels, "Today", "Commit
+        // Plan", "Grant Reminders Access") rendered dark-on-black and was effectively
+        // invisible, leaving only the explicitly-tinted block rectangles visible. The ordinary
+        // "Edit Today's Plan" window already gets an opaque background for free from its own
+        // `NSHostingController`, so this is a no-op change there.
+        .background(Color(nsColor: .windowBackgroundColor))
         .task {
             await syncCalendarEvents()
         }
